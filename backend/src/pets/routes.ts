@@ -4,6 +4,7 @@ import { authMiddleware } from '../middleware/auth';
 import { validateParam } from '../middleware/validate';
 import { asyncHandler } from '../http/errors';
 import { requirePet } from './access';
+import { petSharingRouter } from './sharing-routes';
 
 const router = Router();
 
@@ -16,5 +17,7 @@ router.get('/:id', authMiddleware, validateParam('id', 'uuid'), requirePet('view
 router.put('/:id', authMiddleware, validateParam('id', 'uuid'), requirePet('edit', 'id'), asyncHandler(updatePet));
 
 router.delete('/:id', authMiddleware, validateParam('id', 'uuid'), requirePet('manage', 'id'), asyncHandler(deletePet));
+
+router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petSharingRouter);
 
 export default router;
