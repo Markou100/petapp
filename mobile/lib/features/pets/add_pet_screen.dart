@@ -5,6 +5,7 @@ import 'package:petapp/l10n/app_localizations.dart';
 
 import '../../core/api_client.dart';
 import '../../core/api_errors.dart';
+import '../../core/navigation.dart';
 import 'pet_model.dart';
 
 /// The form for a new pet, or for changing one.
@@ -40,8 +41,6 @@ class _AddPetScreenState extends State<AddPetScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final l10n = AppLocalizations.of(context);
-    final navigator = Navigator.of(context);
-
     setState(() {
       _isLoading = true;
       _error = null;
@@ -67,7 +66,7 @@ class _AddPetScreenState extends State<AddPetScreen> {
       final saved = widget.pet == null
           ? await ApiClient.post('/pets', body)
           : await ApiClient.put('/pets/${widget.pet!.id}', body);
-      navigator.pop(saved is Map<String, dynamic> ? Pet.fromJson(saved) : null);
+      if (mounted) popIfCurrent(context, saved is Map<String, dynamic> ? Pet.fromJson(saved) : null);
     } catch (e) {
       if (mounted) setState(() => _error = errorText(l10n, e));
     } finally {
@@ -165,7 +164,9 @@ class _AddPetScreenState extends State<AddPetScreen> {
                 },
               ),
               TextFormField(
-                controller: _weight,
+              key: const Key('pet-weight'),
+              controller: _weight,
+              validator: (v) => weightIsValid(v ?? '') ? null : l10n.weightInvalid,
                 decoration: InputDecoration(labelText: l10n.weightKg),
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),

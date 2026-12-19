@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 
 import '../../core/api_errors.dart';
+import '../../core/navigation.dart';
 import 'sharing_api.dart';
 
 class _CodeFormatter extends TextInputFormatter {
@@ -28,7 +29,6 @@ class _JoinPetScreenState extends State<JoinPetScreen> {
 
   Future<void> _join() async {
     final l10n = AppLocalizations.of(context);
-    final navigator = Navigator.of(context);
     if (_controller.text.trim().isEmpty) return;
 
     setState(() {
@@ -37,7 +37,7 @@ class _JoinPetScreenState extends State<JoinPetScreen> {
     });
     try {
       final petId = await SharingApi.join(_controller.text);
-      navigator.pop(petId);
+      if (mounted) popIfCurrent(context, petId);
     } catch (e) {
       if (mounted) setState(() => _error = errorText(l10n, e));
     } finally {
@@ -50,7 +50,7 @@ class _JoinPetScreenState extends State<JoinPetScreen> {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.joinPet)),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

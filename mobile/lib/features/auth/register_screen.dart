@@ -3,6 +3,7 @@ import 'package:petapp/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api_errors.dart';
+import '../../core/navigation.dart';
 import 'auth_provider.dart';
 import 'terms_checkbox.dart';
 
@@ -43,7 +44,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         acceptedTerms: _acceptedTerms,
         locale: locale,
       );
-      if (mounted) Navigator.pop(context);
+      if (mounted) popIfCurrent(context);
     } catch (e) {
       if (mounted) setState(() => _error = errorText(l10n, e));
     } finally {

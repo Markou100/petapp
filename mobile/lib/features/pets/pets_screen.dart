@@ -30,7 +30,6 @@ class _PetsScreenState extends State<PetsScreen> {
   }
 
   Future<void> _loadPets() async {
-    final l10n = AppLocalizations.of(context);
     setState(() => _isLoading = true);
     try {
       final data = await ApiClient.get('/pets');
@@ -40,7 +39,8 @@ class _PetsScreenState extends State<PetsScreen> {
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = errorText(l10n, e));
+      // Looked up here, not before the request: this also runs from initState, where it is not yet available.
+      if (mounted) setState(() => _error = errorText(AppLocalizations.of(context), e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

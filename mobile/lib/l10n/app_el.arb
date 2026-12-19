@@ -135,5 +135,6 @@
   "leavePetConfirm": "Δεν θα βλέπετε πλέον το κατοικίδιο {name}.",
   "passedAwayOn": "Έχει φύγει από τη ζωή στις {date}",
   "sharedByCount": "Το μοιράζονται {count} άτομα",
-  "inviteShareText": "Μπείτε στο PetApp για το κατοικίδιο {name} με αυτόν τον κωδικό: {code}"
+  "inviteShareText": "Μπείτε στο PetApp για το κατοικίδιο {name} με αυτόν τον κωδικό: {code}",
+  "weightInvalid": "Το βάρος είναι ένας αριθμός, π.χ. 12,5"
 }

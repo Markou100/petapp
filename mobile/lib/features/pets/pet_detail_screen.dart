@@ -8,6 +8,7 @@ import 'package:petapp/l10n/app_localizations.dart';
 import '../../core/api_client.dart';
 import '../../core/api_errors.dart';
 import '../../core/authed_image.dart';
+import '../../core/navigation.dart';
 import '../medical_records/medical_history_screen.dart';
 import '../medical_records/vaccinations_screen.dart';
 import '../reminders/reminders_screen.dart';
@@ -126,21 +127,19 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
 
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context);
-    final navigator = Navigator.of(context);
     if (!await _confirm(l10n.deletePet, l10n.deletePetWarning(_pet.name), l10n.delete)) return;
     await _run(() async {
       await ApiClient.delete('/pets/${_pet.id}');
-      navigator.pop();
+      if (mounted) popIfCurrent(context);
     });
   }
 
   Future<void> _leave() async {
     final l10n = AppLocalizations.of(context);
-    final navigator = Navigator.of(context);
     if (!await _confirm(l10n.leavePet, l10n.leavePetConfirm(_pet.name), l10n.leavePet)) return;
     await _run(() async {
       await SharingApi.leave(_pet.id);
-      navigator.pop();
+      if (mounted) popIfCurrent(context);
     });
   }
 

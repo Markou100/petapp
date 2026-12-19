@@ -32,7 +32,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
     try {
       final resetId = await auth.requestPasswordReset(email);
-      if (!mounted) return;
+      // Only move on if the owner is still on this screen.
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => ResetPasswordScreen(email: email, resetId: resetId)),

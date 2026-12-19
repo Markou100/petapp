@@ -111,6 +111,14 @@ Map<String, dynamic> petRequest({
   };
 }
 
+/// Empty, or a number between 0 and 500 written with a dot or a comma.
+bool weightIsValid(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return true;
+  final parsed = double.tryParse(trimmed.replaceAll(',', '.'));
+  return parsed != null && parsed > 0 && parsed <= 500;
+}
+
 bool microchipIsValid(String value) {
   final trimmed = value.trim();
   return trimmed.isEmpty || RegExp(r'^[0-9]{15}$').hasMatch(trimmed);
