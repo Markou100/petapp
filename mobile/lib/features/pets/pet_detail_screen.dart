@@ -9,8 +9,7 @@ import '../../core/api_client.dart';
 import '../../core/api_errors.dart';
 import '../../core/authed_image.dart';
 import '../../core/navigation.dart';
-import '../medical_records/medical_history_screen.dart';
-import '../medical_records/vaccinations_screen.dart';
+import '../timeline/timeline_screen.dart';
 import '../reminders/reminders_screen.dart';
 import 'add_pet_screen.dart';
 import 'pet_model.dart';
@@ -236,16 +235,10 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
           if (_pet.notes != null) ListTile(dense: true, title: Text(l10n.notes), subtitle: Text(_pet.notes!)),
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.vaccines),
-            title: Text(l10n.vaccinations),
+            leading: const Icon(Icons.timeline),
+            title: Text(l10n.timeline),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(VaccinationsScreen(petId: _pet.id)),
-          ),
-          ListTile(
-            leading: const Icon(Icons.medical_services_outlined),
-            title: Text(l10n.medicalHistory),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(MedicalHistoryScreen(petId: _pet.id)),
+            onTap: () => _open(TimelineScreen(pet: _pet)),
           ),
           ListTile(
             leading: const Icon(Icons.notifications_outlined),

@@ -181,5 +181,45 @@
       }
     }
   },
-  "weightInvalid": "The weight is a number, e.g. 12.5"
+  "weightInvalid": "The weight is a number, e.g. 12.5",
+  "timeline": "Timeline",
+  "timelineDisclaimer": "PetApp keeps your records. It does not give medical advice; ask your vet.",
+  "typeAll": "All",
+  "typeVaccination": "Vaccination",
+  "typeVetVisit": "Vet visit",
+  "typeMedication": "Medication",
+  "typeWeight": "Weight",
+  "typeDocument": "Document",
+  "typeNote": "Note",
+  "addEntry": "Add entry",
+  "editEntry": "Edit entry",
+  "entryType": "Type",
+  "entryDate": "Date",
+  "entryTitle": "Title",
+  "nextDue": "Next due",
+  "noEntriesYet": "Nothing here yet.",
+  "files": "Files",
+  "addFile": "Add file",
+  "filePdf": "Document (PDF)",
+  "deleteEntry": "Delete entry",
+  "deleteEntryConfirm": "This deletes the entry and its files. It cannot be undone.",
+  "nextDueBeforeDate": "The next date cannot be before the entry's date",
+  "saveFirstToAddFiles": "Save the entry first, then add files.",
+  "clear": "Clear",
+  "nextDueOn": "Next due: {date}",
+  "@nextDueOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "weightValueKg": "{weight} kg",
+  "@weightValueKg": {
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  }
 }

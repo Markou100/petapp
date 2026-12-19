@@ -118,6 +118,19 @@ class ApiClient {
     return handleResponse(response) as Map<String, dynamic>;
   }
 
+  /// Fetches a private file's bytes with the owner's session.
+  static Future<List<int>> download(String path) async {
+    final token = await getToken();
+    final response = await httpClient.get(
+      Uri.parse(getImageUrl(path)),
+      headers: {if (token != null) 'Authorization': 'Bearer $token'},
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(response.statusCode, 'Request failed (${response.statusCode})');
+    }
+    return response.bodyBytes;
+  }
+
   /// Full address of an image the server stored under a relative path.
   static String getImageUrl(String path) {
     if (path.startsWith('http')) return path;

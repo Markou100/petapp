@@ -5,7 +5,6 @@ import '../pets/pet_model.dart';
 import '../pets/add_pet_screen.dart';
 import '../pets/pet_detail_screen.dart';
 import 'schedule_screen.dart';
-import 'medical_records_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -314,15 +313,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildFeatureGrid() {
-    final features = [
-      {
-        'title': 'Medical\nRecords',
-        'icon': Icons.medical_services_outlined,
-        'color': const Color(0xFF9C6644),
-        'value': 'View all',
-        'screen': const MedicalRecordsScreen(),
-      },
-    ];
+    // The shortcuts here pointed at sample pages; real ones arrive with reminders.
+    final features = <Map<String, Object>>[];
 
     return GridView.count(
       crossAxisCount: 2,
