@@ -68,5 +68,117 @@
   "unlockTitle": "Unlock PetApp",
   "unlock": "Unlock",
   "signOut": "Sign out",
-  "continueLabel": "Continue"
+  "continueLabel": "Continue",
+  "myPets": "My pets",
+  "noPetsYet": "No pets yet. Add your first one.",
+  "addPet": "Add pet",
+  "editPet": "Edit pet",
+  "save": "Save",
+  "petName": "Name",
+  "species": "Species",
+  "speciesDog": "Dog",
+  "speciesCat": "Cat",
+  "speciesRabbit": "Rabbit",
+  "speciesBird": "Bird",
+  "speciesRodent": "Rodent",
+  "speciesReptile": "Reptile",
+  "speciesFish": "Fish",
+  "speciesOther": "Other",
+  "breed": "Breed",
+  "sex": "Sex",
+  "sexMale": "Male",
+  "sexFemale": "Female",
+  "colour": "Colour",
+  "neutered": "Neutered",
+  "yes": "Yes",
+  "no": "No",
+  "notKnown": "Not known",
+  "dateOfBirth": "Date of birth",
+  "notSet": "Not set",
+  "weightKg": "Weight (kg)",
+  "microchip": "Microchip number",
+  "microchipHint": "15 digits",
+  "microchipInvalid": "The microchip number has 15 digits",
+  "notes": "Notes",
+  "passedAway": "Passed away",
+  "passedAwayDate": "Date",
+  "sharedWithYou": "Shared with you",
+  "vaccinations": "Vaccinations",
+  "medicalHistory": "Medical history",
+  "reminders": "Reminders",
+  "deletePet": "Delete pet",
+  "changePhoto": "Change photo",
+  "camera": "Camera",
+  "gallery": "Gallery",
+  "removePhoto": "Remove photo",
+  "sharing": "Sharing",
+  "sharingHint": "Who can see and look after this pet",
+  "roleOwner": "Owner",
+  "roleCarer": "Carer",
+  "invite": "Invite someone",
+  "inviteAsOwner": "As co-owner: can do everything",
+  "inviteAsCarer": "As carer: sees the pet and its reminders",
+  "inviteCodeTitle": "Invitation code",
+  "inviteCodeHint": "Give this code to the person you are inviting. It works once and lasts 7 days.",
+  "shareCode": "Share",
+  "openInvitations": "Open invitations",
+  "revoke": "Revoke",
+  "removeMember": "Remove",
+  "makeOwner": "Make co-owner",
+  "makeCarer": "Make carer",
+  "leavePet": "Leave this pet",
+  "joinPet": "Join a pet with a code",
+  "joinPetHint": "Type the invitation code you were given.",
+  "join": "Join",
+  "you": "You",
+  "done": "Done",
+  "errNotFound": "Not found. It may have been removed.",
+  "errLastOwner": "A pet needs at least one owner. Make someone else a co-owner first, or delete the pet.",
+  "errInvalidInvitation": "This code is not valid. Check it or ask for a new one.",
+  "errAlreadyMember": "You already share this pet",
+  "errFileRejected": "This kind of file is not accepted",
+  "errFileTooLarge": "The file is too large",
+  "deletePetWarning": "This deletes {name} and all its records for everyone who shares it. It cannot be undone.",
+  "@deletePetWarning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "leavePetConfirm": "You will no longer see {name}.",
+  "@leavePetConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "passedAwayOn": "Passed away on {date}",
+  "@passedAwayOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sharedByCount": "Shared by {count} people",
+  "@sharedByCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inviteShareText": "Join {name} on PetApp with this code: {code}",
+  "@inviteShareText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  }
 }

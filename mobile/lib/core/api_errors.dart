@@ -31,6 +31,18 @@ String errorText(AppLocalizations l10n, Object error) {
       return l10n.errValidation;
     case 'forbidden':
       return l10n.errForbidden;
+    case 'not_found':
+      return l10n.errNotFound;
+    case 'last_owner':
+      return l10n.errLastOwner;
+    case 'invalid_invitation':
+      return l10n.errInvalidInvitation;
+    case 'already_member':
+      return l10n.errAlreadyMember;
+    case 'file_rejected':
+      return l10n.errFileRejected;
+    case 'file_too_large':
+      return l10n.errFileTooLarge;
     default:
       return l10n.errGeneric(error.statusCode);
   }

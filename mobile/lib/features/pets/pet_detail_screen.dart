@@ -1,14 +1,22 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:image_picker/image_picker.dart';
-import '../../core/api_client.dart';
-import 'pet_model.dart';
-import 'add_pet_screen.dart';
-import '../medical_records/vaccinations_screen.dart';
-import '../medical_records/medical_history_screen.dart';
-import '../reminders/reminders_screen.dart';
 
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:petapp/l10n/app_localizations.dart';
+
+import '../../core/api_client.dart';
+import '../../core/api_errors.dart';
+import '../../core/authed_image.dart';
+import '../medical_records/medical_history_screen.dart';
+import '../medical_records/vaccinations_screen.dart';
+import '../reminders/reminders_screen.dart';
+import 'add_pet_screen.dart';
+import 'pet_model.dart';
+import 'sharing_api.dart';
+import 'sharing_screen.dart';
+
+/// One pet: its details, its photo, and the way to its records and sharing.
 class PetDetailScreen extends StatefulWidget {
   final Pet pet;
 
@@ -19,354 +27,255 @@ class PetDetailScreen extends StatefulWidget {
 }
 
 class _PetDetailScreenState extends State<PetDetailScreen> {
-  File? _imageFile;
-  final _imagePicker = ImagePicker();
+  late Pet _pet = widget.pet;
+  bool _busy = false;
 
-  Future<void> _pickImage() async {
-    showModalBottomSheet(
+  void _showError(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(errorText(AppLocalizations.of(context), error))),
+    );
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+    } catch (e) {
+      _showError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _edit() async {
+    final changed = await Navigator.push<Pet>(
+      context,
+      MaterialPageRoute(builder: (_) => AddPetScreen(pet: _pet)),
+    );
+    if (changed != null && mounted) setState(() => _pet = changed);
+  }
+
+  Future<void> _changePhoto() async {
+    final l10n = AppLocalizations.of(context);
+    final choice = await showModalBottomSheet<String>(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(24),
+      builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Change Photo',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: Text(l10n.camera),
+              onTap: () => Navigator.pop(context, 'camera'),
             ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _buildPhotoOption(
-                  Icons.camera_alt,
-                  'Camera',
-                  () async {
-                    Navigator.pop(context);
-                    final picked = await _imagePicker.pickImage(source: ImageSource.camera);
-                    if (picked != null) {
-                      setState(() => _imageFile = File(picked.path));
-                    }
-                  },
-                ),
-                _buildPhotoOption(
-                  Icons.photo_library,
-                  'Gallery',
-                  () async {
-                    Navigator.pop(context);
-                    final picked = await _imagePicker.pickImage(source: ImageSource.gallery);
-                    if (picked != null) {
-                      setState(() => _imageFile = File(picked.path));
-                    }
-                  },
-                ),
-              ],
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: Text(l10n.gallery),
+              onTap: () => Navigator.pop(context, 'gallery'),
             ),
+            if (_pet.photoUrl != null)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(l10n.removePhoto),
+                onTap: () => Navigator.pop(context, 'remove'),
+              ),
           ],
         ),
       ),
     );
+    if (choice == null) return;
+
+    await _run(() async {
+      if (choice == 'remove') {
+        await ApiClient.delete('/pets/${_pet.id}/photo');
+        final fresh = await ApiClient.get('/pets/${_pet.id}');
+        if (mounted) setState(() => _pet = Pet.fromJson(fresh));
+        return;
+      }
+      final picked = await ImagePicker().pickImage(
+        source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final saved = await ApiClient.uploadFile('/pets/${_pet.id}/photo', File(picked.path), 'photo');
+      if (mounted) setState(() => _pet = Pet.fromJson(saved));
+    });
   }
 
-  Widget _buildPhotoOption(IconData icon, String label, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2D6A4F).withOpacity(0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: const Color(0xFF2D6A4F), size: 32),
-          ),
-          const SizedBox(height: 8),
-          Text(label),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _deletePet(BuildContext context) async {
-    final confirm = await showDialog<bool>(
+  Future<bool> _confirm(String title, String message, String action) async {
+    final l10n = AppLocalizations.of(context);
+    final danger = Theme.of(context).colorScheme.error;
+    final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Pet'),
-        content: Text('Are you sure you want to delete ${widget.pet.name}?'),
+        title: Text(title),
+        content: Text(message),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(action, style: TextStyle(color: danger)),
           ),
         ],
       ),
     );
-
-    if (confirm == true) {
-      await ApiClient.delete('/pets/${widget.pet.id}');
-      if (mounted) Navigator.pop(context);
-    }
+    return ok ?? false;
   }
+
+  Future<void> _delete() async {
+    final l10n = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
+    if (!await _confirm(l10n.deletePet, l10n.deletePetWarning(_pet.name), l10n.delete)) return;
+    await _run(() async {
+      await ApiClient.delete('/pets/${_pet.id}');
+      navigator.pop();
+    });
+  }
+
+  Future<void> _leave() async {
+    final l10n = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
+    if (!await _confirm(l10n.leavePet, l10n.leavePetConfirm(_pet.name), l10n.leavePet)) return;
+    await _run(() async {
+      await SharingApi.leave(_pet.id);
+      navigator.pop();
+    });
+  }
+
+  void _open(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final dateFormat = DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag());
+    final muted = _pet.hasPassedAway;
+
+    final avatar = CircleAvatar(
+      radius: 56,
+      backgroundColor: theme.colorScheme.primaryContainer,
+      child: ClipOval(
+        child: SizedBox.expand(
+          child: _pet.photoUrl == null
+              ? Icon(Icons.pets, size: 48, color: theme.colorScheme.onPrimaryContainer)
+              : AuthedImage(
+                  _pet.photoUrl!,
+                  placeholder: Icon(Icons.pets, size: 48, color: theme.colorScheme.onPrimaryContainer),
+                ),
+        ),
+      ),
+    );
+
+    Widget fact(String label, String? value) => value == null || value.isEmpty
+        ? const SizedBox.shrink()
+        : ListTile(dense: true, title: Text(label), trailing: Text(value));
+
+    String? yesNo(bool? value) => value == null ? null : (value ? l10n.yes : l10n.no);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 250,
-            pinned: true,
-            backgroundColor: const Color(0xFF2D6A4F),
-            flexibleSpace: FlexibleSpaceBar(
-              background: Stack(
-                fit: StackFit.expand,
+      appBar: AppBar(
+        title: Text(_pet.name),
+        actions: [
+          if (_pet.isOwner) IconButton(icon: const Icon(Icons.edit), onPressed: _busy ? null : _edit),
+        ],
+      ),
+      body: ListView(
+        children: [
+          if (_busy) const LinearProgressIndicator(),
+          const SizedBox(height: 24),
+          Center(
+            child: Opacity(
+              opacity: muted ? 0.6 : 1,
+              child: Stack(
                 children: [
-                  _imageFile != null
-                      ? Image.file(_imageFile!, fit: BoxFit.cover)
-                      : Container(
-                          color: const Color(0xFF2D6A4F).withOpacity(0.8),
-                          child: Icon(
-                            widget.pet.species.toLowerCase() == 'dog'
-                                ? Icons.pets
-                                : Icons.pets,
-                            size: 100,
-                            color: Colors.white.withOpacity(0.3),
-                          ),
-                        ),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withOpacity(0.7),
-                        ],
+                  avatar,
+                  if (_pet.isOwner)
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: IconButton.filled(
+                        icon: const Icon(Icons.camera_alt, size: 18),
+                        tooltip: l10n.changePhoto,
+                        onPressed: _busy ? null : _changePhoto,
                       ),
                     ),
-                  ),
-                  Positioned(
-                    bottom: 16,
-                    left: 16,
-                    right: 16,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.pet.name,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          '${widget.pet.species}${widget.pet.breed != null ? ' • ${widget.pet.breed}' : ''}',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 16,
-                    right: 16,
-                    child: GestureDetector(
-                      onTap: _pickImage,
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.2),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
-                        child: const Icon(Icons.camera_alt, color: Color(0xFF2D6A4F)),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.edit),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => AddPetScreen(pet: widget.pet)),
+          ),
+          const SizedBox(height: 12),
+          Center(
+            child: Text(
+              [speciesName(l10n, _pet.species), if (_pet.breed != null) _pet.breed!].join(' · '),
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          if (muted)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Center(
+                child: Text(
+                  l10n.passedAwayOn(dateFormat.format(_pet.deceasedAt!)),
+                  style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline),
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.delete),
-                onPressed: () => _deletePet(context),
-              ),
-            ],
-          ),
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                const SizedBox(height: 16),
-                _buildInfoCards(),
-                const SizedBox(height: 16),
-                _buildMenuSection(),
-              ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoCards() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildInfoCard(
-              'Age',
-              widget.pet.dateOfBirth != null
-                  ? _calculateAge(widget.pet.dateOfBirth!)
-                  : 'Unknown',
-              Icons.cake,
+          if (!_pet.isOwner)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Center(child: Chip(label: Text(l10n.sharedWithYou))),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _buildInfoCard(
-              'Weight',
-              widget.pet.weightKg != null ? '${widget.pet.weightKg} kg' : 'Unknown',
-              Icons.monitor_weight,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _buildInfoCard(
-              'Gender',
-              'Unknown',
-              Icons.pets,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoCard(String label, String value, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: const Color(0xFF2D6A4F)),
           const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(fontWeight: FontWeight.bold),
+          fact(l10n.sex, _pet.sex == null ? null : (_pet.sex == 'male' ? l10n.sexMale : l10n.sexFemale)),
+          fact(l10n.neutered, yesNo(_pet.neutered)),
+          fact(l10n.colour, _pet.colour),
+          fact(l10n.dateOfBirth, _pet.dateOfBirth == null ? null : dateFormat.format(_pet.dateOfBirth!)),
+          fact(l10n.weightKg, _pet.weightKg?.toString()),
+          fact(l10n.microchip, _pet.microchip),
+          if (_pet.notes != null) ListTile(dense: true, title: Text(l10n.notes), subtitle: Text(_pet.notes!)),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.vaccines),
+            title: Text(l10n.vaccinations),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(VaccinationsScreen(petId: _pet.id)),
           ),
-          Text(
-            label,
-            style: TextStyle(color: Colors.grey[600], fontSize: 12),
+          ListTile(
+            leading: const Icon(Icons.medical_services_outlined),
+            title: Text(l10n.medicalHistory),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(MedicalHistoryScreen(petId: _pet.id)),
           ),
+          ListTile(
+            leading: const Icon(Icons.notifications_outlined),
+            title: Text(l10n.reminders),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(RemindersScreen(petId: _pet.id)),
+          ),
+          const Divider(),
+          if (_pet.isOwner) ...[
+            ListTile(
+              leading: const Icon(Icons.group_outlined),
+              title: Text(l10n.sharing),
+              subtitle: Text(_pet.membersCount > 1 ? l10n.sharedByCount(_pet.membersCount) : l10n.sharingHint),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _open(SharingScreen(pet: _pet)),
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+              title: Text(l10n.deletePet, style: TextStyle(color: theme.colorScheme.error)),
+              onTap: _busy ? null : _delete,
+            ),
+          ] else
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: Text(l10n.leavePet),
+              onTap: _busy ? null : _leave,
+            ),
         ],
       ),
     );
-  }
-
-  String _calculateAge(DateTime birthDate) {
-    final now = DateTime.now();
-    int years = now.year - birthDate.year;
-    int months = now.month - birthDate.month;
-    if (months < 0) {
-      years--;
-      months += 12;
-    }
-    if (years > 0) return '$years years';
-    return '$months months';
-  }
-
-  Widget _buildMenuSection() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          _buildMenuItem(
-            Icons.vaccines,
-            'Vaccinations',
-            'View vaccination records',
-            const Color(0xFF2D6A4F),
-            () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => VaccinationsScreen(petId: widget.pet.id)),
-            ),
-          ),
-          _buildDivider(),
-          _buildMenuItem(
-            Icons.history,
-            'Medical History',
-            'View medical records',
-            const Color(0xFFE07A5F),
-            () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => MedicalHistoryScreen(petId: widget.pet.id)),
-            ),
-          ),
-          _buildDivider(),
-          _buildMenuItem(
-            Icons.notifications,
-            'Reminders',
-            'Manage pet reminders',
-            const Color(0xFF3D5A80),
-            () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => RemindersScreen(petId: widget.pet.id)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMenuItem(IconData icon, String title, String subtitle, Color color, VoidCallback onTap) {
-    return ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(icon, color: color),
-      ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
-      subtitle: Text(subtitle, style: TextStyle(color: Colors.grey[600], fontSize: 12)),
-      trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-      onTap: onTap,
-    );
-  }
-
-  Widget _buildDivider() {
-    return Divider(height: 1, indent: 70, color: Colors.grey[200]);
   }
 }

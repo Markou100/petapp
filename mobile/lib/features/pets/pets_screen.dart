@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../core/api_client.dart';
-import '../auth/auth_provider.dart';
-import '../profile/settings_screen.dart';
-import 'pet_model.dart';
-import 'add_pet_screen.dart';
-import 'pet_detail_screen.dart';
+import 'package:petapp/l10n/app_localizations.dart';
 
+import '../../core/api_client.dart';
+import '../../core/api_errors.dart';
+import '../../core/authed_image.dart';
+import '../profile/settings_screen.dart';
+import 'add_pet_screen.dart';
+import 'join_pet_screen.dart';
+import 'pet_detail_screen.dart';
+import 'pet_model.dart';
+
+/// Every pet the person owns or shares.
 class PetsScreen extends StatefulWidget {
   const PetsScreen({super.key});
 
@@ -17,6 +21,7 @@ class PetsScreen extends StatefulWidget {
 class _PetsScreenState extends State<PetsScreen> {
   List<Pet> _pets = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -25,75 +30,94 @@ class _PetsScreenState extends State<PetsScreen> {
   }
 
   Future<void> _loadPets() async {
+    final l10n = AppLocalizations.of(context);
     setState(() => _isLoading = true);
     try {
       final data = await ApiClient.get('/pets');
+      if (!mounted) return;
       setState(() {
-        _pets = (data as List).map((e) => Pet.fromJson(e)).toList();
+        _pets = (data as List).map((e) => Pet.fromJson(e as Map<String, dynamic>)).toList();
+        _error = null;
       });
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(l10n, e));
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _open(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    if (mounted) _loadPets();
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+
+    Widget body;
+    if (_isLoading && _pets.isEmpty) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (_error != null && _pets.isEmpty) {
+      body = Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!)));
+    } else if (_pets.isEmpty) {
+      body = Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(l10n.noPetsYet)));
+    } else {
+      body = RefreshIndicator(
+        onRefresh: _loadPets,
+        child: ListView.builder(
+          itemCount: _pets.length,
+          itemBuilder: (context, index) {
+            final pet = _pets[index];
+            final initial = Text(pet.name.isEmpty ? '?' : pet.name.characters.first.toUpperCase());
+            return Opacity(
+              opacity: pet.hasPassedAway ? 0.6 : 1,
+              child: ListTile(
+                leading: CircleAvatar(
+                  child: pet.photoUrl == null
+                      ? initial
+                      : ClipOval(child: SizedBox.expand(child: AuthedImage(pet.photoUrl!, placeholder: Center(child: initial)))),
+                ),
+                title: Text(pet.name),
+                subtitle: Text([
+                  speciesName(l10n, pet.species),
+                  if (pet.breed != null) pet.breed!,
+                  if (!pet.isOwner) l10n.sharedWithYou,
+                  if (pet.hasPassedAway) l10n.passedAway,
+                ].join(' · ')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _open(PetDetailScreen(pet: pet)),
+              ),
+            );
+          },
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Pets'),
+        title: Text(l10n.myPets),
         actions: [
           IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            ),
+            icon: const Icon(Icons.group_add_outlined),
+            tooltip: l10n.joinPet,
+            onPressed: () => _open(const JoinPetScreen()),
           ),
           IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () => context.read<AuthProvider>().logout(),
+            icon: const Icon(Icons.settings),
+            tooltip: l10n.settings,
+            onPressed: () => _open(const SettingsScreen()),
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _pets.isEmpty
-              ? const Center(child: Text('No pets yet. Add your first pet!'))
-              : RefreshIndicator(
-                  onRefresh: _loadPets,
-                  child: ListView.builder(
-                    itemCount: _pets.length,
-                    itemBuilder: (context, index) {
-                      final pet = _pets[index];
-                      return ListTile(
-                        leading: CircleAvatar(
-                          child: Text(pet.name[0].toUpperCase()),
-                        ),
-                        title: Text(pet.name),
-                        subtitle: Text('${pet.species}${pet.breed != null ? ' - ${pet.breed}' : ''}'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => PetDetailScreen(pet: pet),
-                            ),
-                          );
-                          _loadPets();
-                        },
-                      );
-                    },
-                  ),
-                ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AddPetScreen()),
-          );
-          _loadPets();
-        },
-        child: const Icon(Icons.add),
+      body: body,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _open(const AddPetScreen()),
+        icon: const Icon(Icons.add),
+        label: Text(l10n.addPet),
+        backgroundColor: theme.colorScheme.primary,
+        foregroundColor: theme.colorScheme.onPrimary,
       ),
     );
   }
