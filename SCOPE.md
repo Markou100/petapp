@@ -4,7 +4,7 @@ Agreed on 2026-12-19. This replaces the MVP scope that used to live in `pet_clau
 
 ## What the app is
 
-A companion app for pet owners in Greece: one place for the day-to-day care of a pet, with local shops and pet-friendly places around it. Greece is the pilot; other countries come later if it works.
+A companion app for pet owners in Greece: one place for the day-to-day care of a pet, with local shops and pet-friendly places around it. Greece is the first market and may be the only one, so the pilot is built to production quality, not as a prototype. Other countries are a possibility, not a plan.
 
 It is not a medical record system. The state registry (pet.gov.gr, ΕΜΖΣ) already holds vaccinations, exams, operations, medication and lost/found declarations, and vets are legally bound to enter them there. The app covers what the registry does not.
 
@@ -20,7 +20,8 @@ It is not a medical record system. The state registry (pet.gov.gr, ΕΜΖΣ) alr
 ## Pilot features
 
 ### Owner
-- Account: email and password, working password reset, optional biometric unlock.
+- Language: Greek and English, Greek by default.
+- Account: email and password, Google sign-in and Apple sign-in, working password reset, optional biometric unlock. Sign-up records acceptance of the privacy terms.
 - Pets: create, edit, delete. Any species. Microchip number as the pet's ID where it has one.
 - Owner's record: notes, weight, photos and documents the owner adds (prescriptions, test results, the official vaccination booklet as a file).
 - Reminders: food running out, medication doses, flea and tick treatment, grooming, vaccinations, and custom ones.
