@@ -4,7 +4,6 @@ import 'features/auth/auth_provider.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/biometric_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
-import 'features/vet_dashboard/vet_dashboard_screen.dart';
 import 'core/biometric_service.dart';
 import 'core/notification_service.dart';
 
@@ -78,11 +77,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
         if (!_biometricVerified) {
           return BiometricScreen(onSuccess: _onBiometricSuccess);
-        }
-
-        // Role-based navigation
-        if (auth.isVet) {
-          return const VetDashboardScreen();
         }
 
         return const DashboardScreen();

@@ -18,9 +18,8 @@ export default function Login({ onLogin }: LoginProps) {
 
     try {
       const response = await api.login(email, password);
-      // Allow both vet and admin roles
-      if (response.user.role !== 'vet' && response.user.role !== 'admin') {
-        setError('Access denied. Vet or admin account required.');
+      if (response.user.role !== 'admin') {
+        setError('Access denied. Admin account required.');
         return;
       }
       setToken(response.token);
@@ -43,7 +42,7 @@ export default function Login({ onLogin }: LoginProps) {
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <div style={{ fontSize: 40, marginBottom: 8 }}>🐾</div>
           <h2 style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>PetApp Dashboard</h2>
-          <p style={{ margin: '8px 0 0', color: '#6b7280' }}>Vet & Admin Portal</p>
+          <p style={{ margin: '8px 0 0', color: '#6b7280' }}>Admin Portal</p>
         </div>
 
         <form onSubmit={handleSubmit}>

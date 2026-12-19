@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import '../home/home_screen.dart';
-import '../community/community_feed_screen.dart';
-import '../marketplace/marketplace_screen.dart';
 import '../map/map_screen.dart';
 import '../profile/profile_screen.dart';
 
@@ -17,8 +15,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   final _screens = const [
     HomeScreen(),
-    CommunityFeedScreen(),
-    MarketplaceScreen(),
     MapScreen(),
     ProfileScreen(),
   ];
@@ -35,16 +31,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.forum_outlined),
-            selectedIcon: Icon(Icons.forum),
-            label: 'Community',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.store_outlined),
-            selectedIcon: Icon(Icons.store),
-            label: 'Marketplace',
           ),
           NavigationDestination(
             icon: Icon(Icons.map_outlined),

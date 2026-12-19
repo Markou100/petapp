@@ -12,7 +12,6 @@ class AuthProvider extends ChangeNotifier {
 
   // Role-based navigation
   String get userRole => _user?['role'] ?? 'owner';
-  bool get isVet => userRole == 'vet';
   bool get isOwner => userRole == 'owner';
   bool get isAdmin => userRole == 'admin';
 
@@ -49,37 +48,6 @@ class AuthProvider extends ChangeNotifier {
     final response = await ApiClient.post('/auth/register', {
       'email': email,
       'password': password,
-    });
-    await ApiClient.setToken(response['token']);
-    _user = response['user'];
-    _isAuthenticated = true;
-    notifyListeners();
-  }
-
-  // Vet registration with license and office info
-  Future<void> registerVet({
-    required String email,
-    required String password,
-    required String name,
-    required String licenseNumber,
-    String? clinicName,
-    String? specialization,
-    String? officeAddress,
-    required String officeCity,
-    required String officePostalCode,
-    String? phone,
-  }) async {
-    final response = await ApiClient.post('/auth/register/vet', {
-      'email': email,
-      'password': password,
-      'name': name,
-      'license_number': licenseNumber,
-      'clinic_name': clinicName,
-      'specialization': specialization,
-      'office_address': officeAddress,
-      'office_city': officeCity,
-      'office_postal_code': officePostalCode,
-      'phone': phone,
     });
     await ApiClient.setToken(response['token']);
     _user = response['user'];

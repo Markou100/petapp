@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../auth/auth_provider.dart';
-import '../chat/chat_list_screen.dart';
 import 'settings_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -48,16 +47,6 @@ class ProfileScreen extends StatelessWidget {
             title: const Text('Edit Profile'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {},
-          ),
-          ListTile(
-            leading: const Icon(Icons.chat),
-            title: const Text('Messages'),
-            subtitle: const Text('Chat with your vet'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ChatListScreen()),
-            ),
           ),
           ListTile(
             leading: const Icon(Icons.notifications),

@@ -25,9 +25,6 @@ export default function AdminLayout({ onLogout }: Props) {
           <NavItem to="/admin/products" icon="📦">Products</NavItem>
           <NavItem to="/admin/categories" icon="📁">Categories</NavItem>
 
-          <div style={{ margin: '24px 0', borderTop: '1px solid #374151' }} />
-
-          <NavItem to="/" icon="🐕">Vet Dashboard</NavItem>
         </nav>
 
         <div style={{ position: 'absolute', bottom: 24, left: 0, right: 0, padding: '0 24px' }}>

@@ -8,10 +8,6 @@ import 'add_pet_screen.dart';
 import '../medical_records/vaccinations_screen.dart';
 import '../medical_records/medical_history_screen.dart';
 import '../reminders/reminders_screen.dart';
-import '../vet_connection/vet_connection_screen.dart';
-import '../chat/chat_screen.dart';
-import '../vets/vet_search_screen.dart';
-import '../appointments/appointments_screen.dart';
 
 class PetDetailScreen extends StatefulWidget {
   final Pet pet;
@@ -346,55 +342,6 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
             () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => RemindersScreen(petId: widget.pet.id)),
-            ),
-          ),
-          _buildDivider(),
-          _buildMenuItem(
-            Icons.search,
-            'Find Vet',
-            'Search and book with veterinarians',
-            const Color(0xFF2D6A4F),
-            () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => VetSearchScreen(
-                  petId: widget.pet.id,
-                  petName: widget.pet.name,
-                ),
-              ),
-            ),
-          ),
-          _buildDivider(),
-          _buildMenuItem(
-            Icons.medical_services,
-            'My Vets',
-            'View assigned veterinarians',
-            const Color(0xFF9C6644),
-            () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => VetConnectionScreen(petId: widget.pet.id)),
-            ),
-          ),
-          _buildDivider(),
-          _buildMenuItem(
-            Icons.calendar_today,
-            'Appointments',
-            'View and manage appointments',
-            const Color(0xFF3D5A80),
-            () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const AppointmentsScreen()),
-            ),
-          ),
-          _buildDivider(),
-          _buildMenuItem(
-            Icons.chat,
-            'Chat with Vet',
-            'Message your veterinarian',
-            const Color(0xFF6B705C),
-            () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => ChatScreen(petId: widget.pet.id, petName: widget.pet.name)),
             ),
           ),
         ],

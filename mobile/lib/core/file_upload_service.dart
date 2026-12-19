@@ -43,27 +43,6 @@ class FileUploadService {
     throw Exception('Upload failed');
   }
 
-  static Future<Map<String, dynamic>> uploadChatImage(String petId, File file) async {
-    final token = await _storage.read(key: 'token');
-    final uri = Uri.parse('$baseUrl/chat/pets/$petId/messages');
-    final request = http.MultipartRequest('POST', uri);
-
-    request.headers['Authorization'] = 'Bearer $token';
-    request.files.add(await http.MultipartFile.fromPath(
-      'image',
-      file.path,
-      filename: path.basename(file.path),
-    ));
-
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
-
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return {'success': true};
-    }
-    throw Exception('Upload failed');
-  }
-
   static Future<Map<String, dynamic>> _uploadFile(String endpoint, File file, String fieldName) async {
     final token = await _storage.read(key: 'token');
     final uri = Uri.parse('$baseUrl$endpoint');

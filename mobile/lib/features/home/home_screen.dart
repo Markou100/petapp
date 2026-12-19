@@ -4,12 +4,8 @@ import '../../core/api_client.dart';
 import '../pets/pet_model.dart';
 import '../pets/add_pet_screen.dart';
 import '../pets/pet_detail_screen.dart';
-import 'weight_tracker_screen.dart';
-import 'quality_of_life_screen.dart';
 import 'schedule_screen.dart';
 import 'medical_records_screen.dart';
-import '../appointments/appointments_screen.dart';
-import '../vets/vet_search_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -319,27 +315,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildFeatureGrid() {
     final features = [
-      {
-        'title': 'Weight\nTracker',
-        'icon': Icons.monitor_weight_outlined,
-        'color': const Color(0xFF2D6A4F),
-        'value': '44 lbs',
-        'screen': const WeightTrackerScreen(),
-      },
-      {
-        'title': 'My\nAppointments',
-        'icon': Icons.event_outlined,
-        'color': const Color(0xFF3D5A80),
-        'value': 'View all',
-        'screen': const AppointmentsScreen(),
-      },
-      {
-        'title': 'Find\nVet',
-        'icon': Icons.search_outlined,
-        'color': const Color(0xFF40916C),
-        'value': 'Search',
-        'screen': const VetSearchScreen(),
-      },
       {
         'title': 'Medical\nRecords',
         'icon': Icons.medical_services_outlined,

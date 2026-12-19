@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { checkRateLimit } from '../realtime/cache';
+import { checkRateLimit } from '../config/redis';
 
 // Rate limit configurations
 const LIMITS = {

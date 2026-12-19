@@ -2,13 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { getToken, clearToken, api } from './api';
 
-// Vet Dashboard
 import Login from './features/auth/Login';
-import Layout from './components/Layout';
-import Pets from './features/pets/Pets';
-import PetDetail from './features/pets/PetDetail';
-import Conversations from './features/chat/Conversations';
-import Chat from './features/chat/Chat';
 
 // Admin Dashboard
 import AdminLayout from './components/AdminLayout';
@@ -33,8 +27,7 @@ export default function App() {
       }
       try {
         const user = await api.getProfile();
-        // Allow vet and admin roles
-        if (user.role === 'vet' || user.role === 'admin') {
+        if (user.role === 'admin') {
           setIsAuthenticated(true);
           setUserRole(user.role as UserRole);
         } else {
@@ -67,7 +60,7 @@ export default function App() {
           path="/login"
           element={
             isAuthenticated ? (
-              <Navigate to={userRole === 'admin' ? '/admin' : '/'} />
+              <Navigate to="/admin" />
             ) : (
               <Login onLogin={(role) => {
                 setIsAuthenticated(true);
@@ -81,7 +74,7 @@ export default function App() {
         <Route
           path="/admin"
           element={
-            isAuthenticated && (userRole === 'admin' || userRole === 'vet') ? (
+            isAuthenticated && userRole === 'admin' ? (
               <AdminLayout onLogout={handleLogout} />
             ) : (
               <Navigate to="/login" />
@@ -95,22 +88,7 @@ export default function App() {
           <Route path="categories" element={<Categories />} />
         </Route>
 
-        {/* Vet Dashboard */}
-        <Route
-          path="/"
-          element={
-            isAuthenticated ? (
-              <Layout onLogout={handleLogout} />
-            ) : (
-              <Navigate to="/login" />
-            )
-          }
-        >
-          <Route index element={<Pets />} />
-          <Route path="pets/:id" element={<PetDetail />} />
-          <Route path="conversations" element={<Conversations />} />
-          <Route path="chat/:petId" element={<Chat />} />
-        </Route>
+        <Route path="*" element={<Navigate to="/admin" />} />
       </Routes>
     </BrowserRouter>
   );
