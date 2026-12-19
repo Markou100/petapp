@@ -27,6 +27,16 @@ There is no sign-up for admins. Create or reset the admin account with the comma
 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='at least 12 characters' npm run create-admin
 ```
 
+## Email
+
+Password reset sends a 6-digit code by email. Set `SMTP_URL` (for example `smtps://user:password@smtp.example.com:465`) and `MAIL_FROM` (for example `PetApp <no-reply@example.gr>`). Any SMTP provider works.
+
+Without `SMTP_URL`, outside production, the server prints the email to its log instead of sending it. In production the server refuses to start without both settings.
+
+## Sign-in limits
+
+Wrong sign-in attempts are limited per email address and per network address. Counts are kept in the server's memory, or in Redis when `REDIS_URL` is set (needed when more than one server instance runs). When the server sits behind a proxy or load balancer, set `TRUST_PROXY` to the number of proxies so it sees each caller's real address.
+
 ## Tests
 
 Tests need a PostgreSQL database they are free to wipe.

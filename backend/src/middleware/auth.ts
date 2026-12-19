@@ -15,62 +15,70 @@ export interface AuthRequest extends Request {
   };
 }
 
-// Basic authentication middleware
-export const authMiddleware = (req: AuthRequest, res: Response, next: NextFunction) => {
+interface Session {
+  id: string;
+  email: string;
+  role: string;
+}
+
+// Checks the token and the account behind it. Returns null for anything not acceptable:
+// a bad or expired token, a deleted account, or a session ended by a password change.
+async function readSession(req: Request): Promise<Session | null> {
   const token = req.headers.authorization?.split(' ')[1];
-  if (!token) {
-    return sendError(res, 401, 'invalid_token', 'No token provided');
+  if (!token) return null;
+
+  let decoded: { userId: string; iat?: number };
+  try {
+    decoded = jwt.verify(token, env.jwtSecret) as { userId: string; iat?: number };
+  } catch {
+    return null;
   }
 
+  const result = await pool.query(
+    'SELECT id, email, role, tokens_valid_after FROM users WHERE id = $1',
+    [decoded.userId]
+  );
+  const user = result.rows[0];
+  if (!user) return null;
+
+  const issuedAt = (decoded.iat || 0) * 1000;
+  if (issuedAt < user.tokens_valid_after.getTime()) return null;
+
+  return { id: user.id, email: user.email, role: user.role };
+}
+
+function attach(req: AuthRequest, session: Session, storeId?: string) {
+  req.userId = session.id;
+  req.userRole = session.role;
+  req.user = { id: session.id, email: session.email, role: session.role, store_id: storeId };
+}
+
+// Requires a signed-in user.
+export const authMiddleware = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const decoded = jwt.verify(token, env.jwtSecret) as { userId: string; role: string };
-    req.userId = decoded.userId;
-    req.userRole = decoded.role;
+    const session = await readSession(req);
+    if (!session) return sendError(res, 401, 'invalid_token', 'Invalid token');
+    attach(req, session);
     next();
-  } catch {
-    return sendError(res, 401, 'invalid_token', 'Invalid token');
+  } catch (error) {
+    next(error);
   }
 };
 
-// Enhanced authenticate middleware with full user object
+// Requires a signed-in user and also notes the approved store they own, if any.
 export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction) => {
-  const token = req.headers.authorization?.split(' ')[1];
-  if (!token) {
-    return sendError(res, 401, 'invalid_token', 'No token provided');
-  }
-
   try {
-    const decoded = jwt.verify(token, env.jwtSecret) as { userId: string; role: string };
+    const session = await readSession(req);
+    if (!session) return sendError(res, 401, 'invalid_token', 'Invalid token');
 
-    // Get user details
-    const userResult = await pool.query(
-      'SELECT id, email, role FROM users WHERE id = $1',
-      [decoded.userId]
-    );
-
-    if (userResult.rows.length === 0) {
-      return sendError(res, 401, 'invalid_token', 'Invalid token');
-    }
-
-    // Check if user owns a store
     const storeResult = await pool.query(
       'SELECT id FROM stores WHERE owner_id = $1 AND status = $2',
-      [decoded.userId, 'approved']
+      [session.id, 'approved']
     );
-
-    req.userId = decoded.userId;
-    req.userRole = decoded.role;
-    req.user = {
-      id: userResult.rows[0].id,
-      email: userResult.rows[0].email,
-      role: userResult.rows[0].role || decoded.role,
-      store_id: storeResult.rows.length > 0 ? storeResult.rows[0].id : undefined
-    };
-
+    attach(req, session, storeResult.rows[0]?.id);
     next();
   } catch (error) {
-    console.error('Auth error:', error);
-    return sendError(res, 401, 'invalid_token', 'Invalid token');
+    next(error);
   }
 };
 
@@ -130,25 +138,13 @@ export const requireStoreOwner = async (req: AuthRequest, res: Response, next: N
   return sendError(res, 403, 'forbidden', 'Store owner access required');
 };
 
-// Optional auth - doesn't fail if no token, but adds user if present
+// Adds the user when a valid token is present; continues without one otherwise.
 export const optionalAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
-  const token = req.headers.authorization?.split(' ')[1];
-  if (!token) {
-    return next();
-  }
-
   try {
-    const decoded = jwt.verify(token, env.jwtSecret) as { userId: string; role: string };
-    req.userId = decoded.userId;
-    req.userRole = decoded.role;
-    req.user = {
-      id: decoded.userId,
-      email: '',
-      role: decoded.role
-    };
-  } catch {
-    // Token invalid, continue without auth
+    const session = await readSession(req);
+    if (session) attach(req, session);
+    next();
+  } catch (error) {
+    next(error);
   }
-
-  next();
 };

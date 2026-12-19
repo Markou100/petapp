@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { register, login, forgotPassword } from './controller';
+import { register, login, forgotPassword, resetPassword } from './controller';
 import { validate } from '../middleware/validate';
 import { loginRateLimit, registerRateLimit, forgotPasswordRateLimit } from '../middleware/rateLimit';
 
@@ -31,6 +31,17 @@ router.post(
   forgotPasswordRateLimit,
   validate([{ field: 'email', required: true, type: 'email' }]),
   forgotPassword
+);
+
+router.post(
+  '/reset-password',
+  loginRateLimit,
+  validate([
+    { field: 'email', required: true, type: 'email' },
+    { field: 'code', required: true, type: 'string', minLength: 6, maxLength: 6 },
+    { field: 'password', required: true, type: 'string', maxLength: 100 },
+  ]),
+  resetPassword
 );
 
 export default router;

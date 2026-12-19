@@ -4,6 +4,8 @@ import jwt from 'jsonwebtoken';
 import { pool } from '../config/db';
 import { env } from '../config/env';
 import { sendError } from '../http/errors';
+import { sendMail } from '../mail/mailer';
+import { createResetCode, consumeResetCode, resetEmail } from './password-reset';
 
 export function signToken(user: { id: string; role: string }): string {
   return jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, { expiresIn: '7d' });
@@ -69,5 +71,61 @@ export const login = async (req: Request, res: Response) => {
 };
 
 export const forgotPassword = async (req: Request, res: Response) => {
-  res.json({ message: 'If the email exists, a reset link will be sent' });
+  const email = normaliseEmail(req.body.email);
+
+  try {
+    const found = await pool.query('SELECT id, email FROM users WHERE lower(email) = $1', [email]);
+    const user = found.rows[0];
+    if (user) {
+      const code = await createResetCode(pool, user.id);
+      await sendMail(resetEmail(user.email, code));
+    }
+  } catch (error) {
+    // The answer must not depend on whether the account exists or the email could be sent.
+    console.error('Password reset request failed:', (error as Error).message);
+  }
+
+  res.json({ message: 'If the email has an account, a reset code has been sent' });
+};
+
+export const resetPassword = async (req: Request, res: Response) => {
+  const email = normaliseEmail(req.body.email);
+  const { code, password } = req.body;
+
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return sendError(res, 400, 'weak_password', `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const found = await client.query('SELECT id FROM users WHERE lower(email) = $1', [email]);
+    const outcome = found.rows[0] ? await consumeResetCode(client, found.rows[0].id, code) : 'invalid';
+
+    if (outcome !== 'ok') {
+      // Keep the attempt count that consumeResetCode recorded.
+      await client.query('COMMIT');
+      return outcome === 'expired'
+        ? sendError(res, 400, 'code_expired', 'The code has expired')
+        : sendError(res, 400, 'invalid_code', 'The code is not valid');
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const updated = await client.query(
+      `UPDATE users SET password = $1, tokens_valid_after = date_trunc('second', NOW()), updated_at = NOW()
+       WHERE id = $2 RETURNING id, email, role`,
+      [hashedPassword, found.rows[0].id]
+    );
+    await client.query('COMMIT');
+
+    const user = updated.rows[0];
+    res.json({ user: { id: user.id, email: user.email, role: user.role }, token: signToken(user) });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    console.error('Password reset failed:', (error as Error).message);
+    sendError(res, 500, 'server_error', 'Password reset failed');
+  } finally {
+    client.release();
+  }
 };

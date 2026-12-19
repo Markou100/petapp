@@ -7,6 +7,9 @@ export interface Env {
   corsOrigins: string[];
   trustProxy: number;
   termsVersion: string;
+  nodeEnv: string;
+  smtpUrl?: string;
+  mailFrom?: string;
   redisUrl?: string;
 }
 
@@ -31,6 +34,14 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     problems.push('PORT must be a number between 1 and 65535');
   }
 
+  const nodeEnv = source.NODE_ENV || 'development';
+  const smtpUrl = source.SMTP_URL || undefined;
+  const mailFrom = source.MAIL_FROM || undefined;
+  if (nodeEnv === 'production') {
+    if (!smtpUrl) problems.push('SMTP_URL is not set (required in production to send email)');
+    if (!mailFrom) problems.push('MAIL_FROM is not set (required in production to send email)');
+  }
+
   const trustProxy = source.TRUST_PROXY ? Number(source.TRUST_PROXY) : 0;
   if (!Number.isInteger(trustProxy) || trustProxy < 0) {
     problems.push('TRUST_PROXY must be the number of proxies in front of the server (0 or more)');
@@ -47,7 +58,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 
   const termsVersion = source.TERMS_VERSION || '2026-12';
 
-  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, termsVersion, redisUrl: source.REDIS_URL || undefined };
+  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, termsVersion, nodeEnv, smtpUrl, mailFrom, redisUrl: source.REDIS_URL || undefined };
 }
 
 export const env = loadEnv();
