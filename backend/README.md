@@ -11,7 +11,7 @@ npm run migrate             # creates or updates the database
 npm run dev
 ```
 
-With Docker, from the repository root: `JWT_SECRET=<a long random value> docker compose up`. The container runs the migrations before it starts the server.
+With Docker, create a file named `.env` in the repository root containing `JWT_SECRET=<at least 32 random characters>` (generate one with `openssl rand -hex 32`), then run `docker compose up` there. Every `docker compose` command reads that file. The container waits for the database, runs the migrations, then starts the server.
 
 ## Database changes
 
@@ -21,7 +21,7 @@ Every change to the database is a new file in `migrations/`, named `NNN_descript
 
 ## Admin account
 
-There is no sign-up for admins. Create or reset the admin account with:
+There is no sign-up for admins. Create or reset the admin account with the command below. Like the server, it needs `DATABASE_URL` and `JWT_SECRET` to be set (from `.env`).
 
 ```bash
 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='at least 12 characters' npm run create-admin

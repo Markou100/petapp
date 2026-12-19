@@ -25,8 +25,17 @@ class AuthProvider extends ChangeNotifier {
       try {
         _user = await ApiClient.get('/users/me');
         _isAuthenticated = true;
+      } on ApiException catch (e) {
+        if (e.statusCode == 401) {
+          // The server no longer accepts this sign-in.
+          await ApiClient.clearToken();
+        } else {
+          // A server problem is not a reason to sign the owner out.
+          _isAuthenticated = true;
+        }
       } catch (_) {
-        await ApiClient.clearToken();
+        // No connection: keep the sign-in and let the next request report it.
+        _isAuthenticated = true;
       }
     }
     _isLoading = false;

@@ -19,6 +19,6 @@ createAdmin(pool, email, password)
     return pool.end();
   })
   .catch((error) => {
-    console.error(error.message);
+    console.error(error.message || error.code || error);
     process.exit(1);
   });

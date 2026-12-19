@@ -27,8 +27,12 @@ class LocaleProvider extends ChangeNotifier {
   Locale get locale => _locale;
 
   Future<void> load() async {
-    final saved = await _storage.read(key: _key);
-    _locale = resolveLocale(saved, _device);
+    try {
+      final saved = await _storage.read(key: _key);
+      _locale = resolveLocale(saved, _device);
+    } catch (_) {
+      // The phone's secure storage is unavailable; keep the phone's own language.
+    }
     notifyListeners();
   }
 
@@ -36,6 +40,10 @@ class LocaleProvider extends ChangeNotifier {
     if (!_supported.contains(locale.languageCode)) return;
     _locale = Locale(locale.languageCode);
     notifyListeners();
-    await _storage.write(key: _key, value: _locale.languageCode);
+    try {
+      await _storage.write(key: _key, value: _locale.languageCode);
+    } catch (_) {
+      // The choice applies now but cannot be remembered on this phone.
+    }
   }
 }
