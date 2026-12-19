@@ -2,12 +2,24 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'config.dart';
+
+/// A request the server refused or answered in a way the app cannot read.
+class ApiException implements Exception {
+  final int statusCode;
+  final String message;
+
+  const ApiException(this.statusCode, this.message);
+
+  @override
+  String toString() => message;
+}
 
 class ApiClient {
-  // Use 10.0.2.2 for Android emulator, localhost for iOS simulator
-  static const String baseUrl = 'http://10.0.2.2:3000/api';
-  static const String _serverUrl = 'http://10.0.2.2:3000';
   static const _storage = FlutterSecureStorage();
+
+  /// Replaced in tests.
+  static http.Client httpClient = http.Client();
 
   static Future<String?> getToken() => _storage.read(key: 'token');
   static Future<void> setToken(String token) => _storage.write(key: 'token', value: token);
@@ -22,57 +34,72 @@ class ApiClient {
   }
 
   static Future<dynamic> get(String path) async {
-    final response = await http.get(
-      Uri.parse('$baseUrl$path'),
+    final response = await httpClient.get(
+      Uri.parse('$apiBaseUrl$path'),
       headers: await _headers(),
     );
-    return _handleResponse(response);
+    return handleResponse(response);
   }
 
   static Future<dynamic> post(String path, Map<String, dynamic> body) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl$path'),
+    final response = await httpClient.post(
+      Uri.parse('$apiBaseUrl$path'),
       headers: await _headers(),
       body: jsonEncode(body),
     );
-    return _handleResponse(response);
+    return handleResponse(response);
   }
 
   static Future<dynamic> put(String path, Map<String, dynamic> body) async {
-    final response = await http.put(
-      Uri.parse('$baseUrl$path'),
+    final response = await httpClient.put(
+      Uri.parse('$apiBaseUrl$path'),
       headers: await _headers(),
       body: jsonEncode(body),
     );
-    return _handleResponse(response);
+    return handleResponse(response);
   }
 
   static Future<dynamic> delete(String path) async {
-    final response = await http.delete(
-      Uri.parse('$baseUrl$path'),
+    final response = await httpClient.delete(
+      Uri.parse('$apiBaseUrl$path'),
       headers: await _headers(),
     );
-    if (response.statusCode == 204) return null;
-    return _handleResponse(response);
+    return handleResponse(response);
   }
 
-  static dynamic _handleResponse(http.Response response) {
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (response.body.isEmpty) return null;
-      return jsonDecode(response.body);
+  /// Turns a response into its decoded body, or throws [ApiException].
+  static dynamic handleResponse(http.Response response) {
+    final status = response.statusCode;
+    final ok = status >= 200 && status < 300;
+
+    if (ok && response.body.isEmpty) return null;
+
+    dynamic decoded;
+    var isJson = true;
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      isJson = false;
     }
-    final error = jsonDecode(response.body);
-    throw Exception(error['error'] ?? 'Request failed');
+
+    if (ok) {
+      if (!isJson) throw ApiException(status, 'Request failed ($status)');
+      return decoded;
+    }
+
+    if (isJson && decoded is Map && decoded['error'] is String) {
+      throw ApiException(status, decoded['error'] as String);
+    }
+    throw ApiException(status, 'Request failed ($status)');
   }
 
-  // File upload method
   static Future<Map<String, dynamic>> uploadFile(
     String path,
     File file,
     String fieldName,
   ) async {
     final token = await getToken();
-    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
+    final request = http.MultipartRequest('POST', Uri.parse('$apiBaseUrl$path'));
 
     if (token != null) {
       request.headers['Authorization'] = 'Bearer $token';
@@ -80,20 +107,15 @@ class ApiClient {
 
     request.files.add(await http.MultipartFile.fromPath(fieldName, file.path));
 
-    final streamedResponse = await request.send();
+    final streamedResponse = await httpClient.send(request);
     final response = await http.Response.fromStream(streamedResponse);
 
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return jsonDecode(response.body) as Map<String, dynamic>;
-    }
-
-    final error = jsonDecode(response.body);
-    throw Exception(error['error'] ?? 'Upload failed');
+    return handleResponse(response) as Map<String, dynamic>;
   }
 
-  // Get full image URL from relative path
+  /// Full address of an image the server stored under a relative path.
   static String getImageUrl(String path) {
     if (path.startsWith('http')) return path;
-    return '$_serverUrl$path';
+    return '$serverBaseUrl$path';
   }
 }

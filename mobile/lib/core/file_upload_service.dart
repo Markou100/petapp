@@ -2,10 +2,9 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as path;
+import 'config.dart';
 
 class FileUploadService {
-  // Use 10.0.2.2 for Android emulator, localhost for iOS simulator
-  static const String baseUrl = 'http://10.0.2.2:3000/api';
   static const _storage = FlutterSecureStorage();
 
   static Future<Map<String, dynamic>> uploadPetPhoto(String petId, File file) async {
@@ -19,7 +18,7 @@ class FileUploadService {
     File? file,
   ) async {
     final token = await _storage.read(key: 'token');
-    final uri = Uri.parse('$baseUrl/medical/pets/$petId/history');
+    final uri = Uri.parse('$apiBaseUrl/medical/pets/$petId/history');
     final request = http.MultipartRequest('POST', uri);
 
     request.headers['Authorization'] = 'Bearer $token';
@@ -45,7 +44,7 @@ class FileUploadService {
 
   static Future<Map<String, dynamic>> _uploadFile(String endpoint, File file, String fieldName) async {
     final token = await _storage.read(key: 'token');
-    final uri = Uri.parse('$baseUrl$endpoint');
+    final uri = Uri.parse('$apiBaseUrl$endpoint');
     final request = http.MultipartRequest('PUT', uri);
 
     request.headers['Authorization'] = 'Bearer $token';
