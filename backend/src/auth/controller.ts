@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import { pool } from '../config/db';
 
 export const register = async (req: Request, res: Response) => {
-  const { email, password, role } = req.body;
+  const { email, password } = req.body;
 
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password required' });
@@ -17,11 +17,9 @@ export const register = async (req: Request, res: Response) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const userRole = role === 'vet' ? 'vet' : 'owner';
-
     const result = await pool.query(
-      'INSERT INTO users (email, password, role) VALUES ($1, $2, $3) RETURNING id, email, role',
-      [email, hashedPassword, userRole]
+      "INSERT INTO users (email, password, role) VALUES ($1, $2, 'owner') RETURNING id, email, role",
+      [email, hashedPassword]
     );
 
     const user = result.rows[0];

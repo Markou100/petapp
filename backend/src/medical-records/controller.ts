@@ -4,7 +4,7 @@ import { pool } from '../config/db';
 
 const canAccessPet = async (petId: string, userId: string): Promise<boolean> => {
   const result = await pool.query(
-    `SELECT 1 FROM pets WHERE id = $1 AND (owner_id = $2 OR id IN (SELECT pet_id FROM vet_connections WHERE vet_id = $2))`,
+    'SELECT 1 FROM pets WHERE id = $1 AND owner_id = $2',
     [petId, userId]
   );
   return result.rows.length > 0;

@@ -12,7 +12,6 @@ router.put(
   authMiddleware,
   validate([
     { field: 'name', type: 'string', maxLength: 100 },
-    { field: 'clinic_name', type: 'string', maxLength: 200 },
     { field: 'contact_info', type: 'string', maxLength: 500 },
   ]),
   updateProfile

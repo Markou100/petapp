@@ -9,7 +9,6 @@ router.post(
   validate([
     { field: 'email', required: true, type: 'email' },
     { field: 'password', required: true, type: 'string', minLength: 6, maxLength: 100 },
-    { field: 'role', type: 'enum', enum: ['owner', 'vet'] },
   ]),
   register
 );

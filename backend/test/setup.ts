@@ -6,3 +6,10 @@ process.env.DATABASE_URL = testDatabaseUrl;
 process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-1234';
 
 export const testPool = new Pool({ connectionString: testDatabaseUrl });
+
+// Empties the test database and rebuilds it from the migrations.
+export async function resetDatabase(): Promise<void> {
+  const { migrate } = await import('../src/db/migrate');
+  await testPool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await migrate(testPool);
+}

@@ -25,17 +25,7 @@ export const createPet = async (req: AuthRequest, res: Response) => {
 
 export const getPets = async (req: AuthRequest, res: Response) => {
   try {
-    let result;
-    if (req.userRole === 'vet') {
-      result = await pool.query(
-        `SELECT p.* FROM pets p
-         JOIN vet_connections vc ON p.id = vc.pet_id
-         WHERE vc.vet_id = $1`,
-        [req.userId]
-      );
-    } else {
-      result = await pool.query('SELECT * FROM pets WHERE owner_id = $1 ORDER BY created_at DESC', [req.userId]);
-    }
+    const result = await pool.query('SELECT * FROM pets WHERE owner_id = $1 ORDER BY created_at DESC', [req.userId]);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: 'Failed to get pets' });
@@ -45,7 +35,7 @@ export const getPets = async (req: AuthRequest, res: Response) => {
 export const getPet = async (req: AuthRequest, res: Response) => {
   try {
     const result = await pool.query(
-      `SELECT * FROM pets WHERE id = $1 AND (owner_id = $2 OR id IN (SELECT pet_id FROM vet_connections WHERE vet_id = $2))`,
+      'SELECT * FROM pets WHERE id = $1 AND owner_id = $2',
       [req.params.id, req.userId]
     );
 
