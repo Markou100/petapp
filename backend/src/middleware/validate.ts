@@ -29,6 +29,13 @@ export const validate = (rules: ValidationRule[]) => {
 
       if (value === undefined || value === null || value === '') continue;
 
+      // Anything that is meant to be text must arrive as text, not as a list or an object.
+      const textTypes = ['string', 'email', 'date', 'uuid', 'enum'];
+      if (rule.type && textTypes.includes(rule.type) && typeof value !== 'string') {
+        errors.push(`${rule.field} must be text`);
+        continue;
+      }
+
       if (rule.type === 'email' && !EMAIL_REGEX.test(value)) {
         errors.push(`${rule.field} must be a valid email`);
       }

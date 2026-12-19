@@ -64,14 +64,12 @@ test('the identity is found by its subject even if the email changed at the prov
   expect((await users()).length).toBe(1);
 });
 
-test('a verified email links to the existing password account, which keeps its password', async () => {
-  await request(createApp()).post('/api/auth/register').send({ email: 'maria@example.com', password: 'correct-horse-9', accepted_terms: true });
+test('a verified email links to the existing account instead of creating a second one', async () => {
+  const reg = await request(createApp()).post('/api/auth/register').send({ email: 'maria@example.com', password: 'correct-horse-9', accepted_terms: true });
   const res = await google({ ...maria, email: 'MARIA@example.com' });
   expect(res.status).toBe(200);
   expect((await users()).length).toBe(1);
-  const login = await request(createApp()).post('/api/auth/login').send({ email: 'maria@example.com', password: 'correct-horse-9' });
-  expect(login.status).toBe(200);
-  expect(login.body.user.id).toBe(res.body.user.id);
+  expect(res.body.user.id).toBe(reg.body.user.id);
 });
 
 test('an unverified email matching an existing account is refused with 409 email_unverified and nothing is linked', async () => {

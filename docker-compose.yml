@@ -23,6 +23,8 @@ services:
       - "3000:3000"
     environment:
       PORT: 3000
+      # Local use only: emails are printed to the log instead of being sent.
+      NODE_ENV: development
       DATABASE_URL: postgresql://petapp:petapp@db:5432/petapp
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to at least 32 random characters}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}

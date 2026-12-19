@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { register, login, forgotPassword, resetPassword, googleSignIn, appleSignIn } from './controller';
 import { validate } from '../middleware/validate';
-import { loginRateLimit, registerRateLimit, forgotPasswordRateLimit } from '../middleware/rateLimit';
+import { loginRateLimit, registerRateLimit, forgotPasswordRateLimit, resetPasswordRateLimit } from '../middleware/rateLimit';
+import { asyncHandler } from '../http/errors';
 
 const router = Router();
 
@@ -13,7 +14,7 @@ router.post(
     { field: 'password', required: true, type: 'string', maxLength: 100 },
     { field: 'locale', type: 'enum', enum: ['el', 'en'] },
   ]),
-  register
+  asyncHandler(register)
 );
 
 router.post(
@@ -23,25 +24,25 @@ router.post(
     { field: 'email', required: true, type: 'email' },
     { field: 'password', required: true, type: 'string' },
   ]),
-  login
+  asyncHandler(login)
 );
 
 router.post(
   '/forgot-password',
   forgotPasswordRateLimit,
   validate([{ field: 'email', required: true, type: 'email' }]),
-  forgotPassword
+  asyncHandler(forgotPassword)
 );
 
 router.post(
   '/reset-password',
-  loginRateLimit,
+  resetPasswordRateLimit,
   validate([
-    { field: 'email', required: true, type: 'email' },
+    { field: 'reset_id', required: true, type: 'uuid' },
     { field: 'code', required: true, type: 'string', minLength: 6, maxLength: 6 },
     { field: 'password', required: true, type: 'string', maxLength: 100 },
   ]),
-  resetPassword
+  asyncHandler(resetPassword)
 );
 
 router.post(
@@ -51,7 +52,7 @@ router.post(
     { field: 'id_token', required: true, type: 'string', maxLength: 5000 },
     { field: 'locale', type: 'enum', enum: ['el', 'en'] },
   ]),
-  googleSignIn
+  asyncHandler(googleSignIn)
 );
 
 router.post(
@@ -61,7 +62,7 @@ router.post(
     { field: 'identity_token', required: true, type: 'string', maxLength: 5000 },
     { field: 'locale', type: 'enum', enum: ['el', 'en'] },
   ]),
-  appleSignIn
+  asyncHandler(appleSignIn)
 );
 
 export default router;

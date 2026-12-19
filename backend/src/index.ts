@@ -20,6 +20,11 @@ async function start() {
 
 start();
 
+// A bug in one request must not stop the server for everyone.
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection:', reason instanceof Error ? reason.message : reason);
+});
+
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
   if (!server) process.exit(0);

@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool } from '../config/db';
@@ -75,24 +76,27 @@ export const login = async (req: Request, res: Response) => {
 export const forgotPassword = async (req: Request, res: Response) => {
   const email = normaliseEmail(req.body.email);
 
+  // An unknown address gets an id too, so the answer never shows whether an account exists.
+  let resetId: string = crypto.randomUUID();
+
   try {
     const found = await pool.query('SELECT id, email FROM users WHERE lower(email) = $1', [email]);
     const user = found.rows[0];
     if (user) {
-      const code = await createResetCode(pool, user.id);
-      await sendMail(resetEmail(user.email, code));
+      const created = await createResetCode(pool, user.id);
+      resetId = created.resetId;
+      await sendMail(resetEmail(user.email, created.code));
     }
   } catch (error) {
     // The answer must not depend on whether the account exists or the email could be sent.
     console.error('Password reset request failed:', (error as Error).message);
   }
 
-  res.json({ message: 'If the email has an account, a reset code has been sent' });
+  res.json({ message: 'If the email has an account, a reset code has been sent', reset_id: resetId });
 };
 
 export const resetPassword = async (req: Request, res: Response) => {
-  const email = normaliseEmail(req.body.email);
-  const { code, password } = req.body;
+  const { reset_id: resetId, code, password } = req.body;
 
   if (password.length < MIN_PASSWORD_LENGTH) {
     return sendError(res, 400, 'weak_password', `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
@@ -102,22 +106,23 @@ export const resetPassword = async (req: Request, res: Response) => {
   try {
     await client.query('BEGIN');
 
-    const found = await client.query('SELECT id FROM users WHERE lower(email) = $1', [email]);
-    const outcome = found.rows[0] ? await consumeResetCode(client, found.rows[0].id, code) : 'invalid';
+    const result = await consumeResetCode(client, resetId, code);
 
-    if (outcome !== 'ok') {
+    if (result.outcome !== 'ok') {
       // Keep the attempt count that consumeResetCode recorded.
       await client.query('COMMIT');
-      return outcome === 'expired'
+      return result.outcome === 'expired'
         ? sendError(res, 400, 'code_expired', 'The code has expired')
         : sendError(res, 400, 'invalid_code', 'The code is not valid');
     }
 
+    // Receiving the code proves the owner controls the address.
     const hashedPassword = await bcrypt.hash(password, 10);
     const updated = await client.query(
-      `UPDATE users SET password = $1, tokens_valid_after = date_trunc('second', NOW()), updated_at = NOW()
+      `UPDATE users SET password = $1, tokens_valid_after = date_trunc('second', NOW()),
+              email_verified_at = COALESCE(email_verified_at, NOW()), updated_at = NOW()
        WHERE id = $2 RETURNING id, email, role`,
-      [hashedPassword, found.rows[0].id]
+      [hashedPassword, result.userId]
     );
     await client.query('COMMIT');
 

@@ -8,6 +8,9 @@ RUN npm install
 COPY . .
 RUN npm run build
 
+# Set after the build, which needs the development tools.
+ENV NODE_ENV=production
+
 RUN mkdir -p uploads
 
 EXPOSE 3000

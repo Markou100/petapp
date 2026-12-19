@@ -9,47 +9,35 @@ function hashCode(code: string): string {
   return crypto.createHash('sha256').update(code).digest('hex');
 }
 
-// Creates a 6-digit code for the user. Only its hash is stored, and any earlier code stops working.
-export async function createResetCode(pool: Pool, userId: string): Promise<string> {
+// Creates a 6-digit code for the user and returns it with the id of this reset request.
+// Only the code's hash is stored. Earlier requests stay valid: whoever asks again
+// must not be able to cancel a code the owner is about to use.
+export async function createResetCode(pool: Pool, userId: string): Promise<{ resetId: string; code: string }> {
   const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
-
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query('UPDATE password_reset_codes SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [userId]);
-    await client.query(
-      `INSERT INTO password_reset_codes (user_id, code_hash, expires_at)
-       VALUES ($1, $2, NOW() + make_interval(mins => $3))`,
-      [userId, hashCode(code), CODE_MINUTES]
-    );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
-
-  return code;
+  const inserted = await pool.query(
+    `INSERT INTO password_reset_codes (user_id, code_hash, expires_at)
+     VALUES ($1, $2, NOW() + make_interval(mins => $3)) RETURNING id`,
+    [userId, hashCode(code), CODE_MINUTES]
+  );
+  return { resetId: inserted.rows[0].id, code };
 }
 
-// Checks a code and, when it is right, marks it used. Runs on the caller's
-// connection so the password change can share its transaction.
+// Checks the code of one reset request. Wrong guesses count against that request only.
+// Runs on the caller's connection so the password change can share its transaction.
 export async function consumeResetCode(
   client: PoolClient,
-  userId: string,
+  resetId: string,
   code: string
-): Promise<'ok' | 'invalid' | 'expired'> {
+): Promise<{ outcome: 'ok'; userId: string } | { outcome: 'invalid' | 'expired' }> {
   const found = await client.query(
-    `SELECT id, code_hash, attempts, expires_at < NOW() AS expired
+    `SELECT id, user_id, code_hash, attempts, expires_at < NOW() AS expired
      FROM password_reset_codes
-     WHERE user_id = $1 AND used_at IS NULL
-     ORDER BY created_at DESC LIMIT 1
+     WHERE id = $1 AND used_at IS NULL
      FOR UPDATE`,
-    [userId]
+    [resetId]
   );
   const row = found.rows[0];
-  if (!row || row.attempts >= MAX_ATTEMPTS) return 'invalid';
+  if (!row || row.attempts >= MAX_ATTEMPTS) return { outcome: 'invalid' };
 
   const given = Buffer.from(hashCode(code));
   const stored = Buffer.from(row.code_hash);
@@ -57,12 +45,15 @@ export async function consumeResetCode(
 
   if (!matches) {
     await client.query('UPDATE password_reset_codes SET attempts = attempts + 1 WHERE id = $1', [row.id]);
-    return 'invalid';
+    return { outcome: 'invalid' };
   }
-  if (row.expired) return 'expired';
+  if (row.expired) return { outcome: 'expired' };
 
-  await client.query('UPDATE password_reset_codes SET used_at = NOW() WHERE id = $1', [row.id]);
-  return 'ok';
+  // One successful reset ends every outstanding request for this account.
+  await client.query('UPDATE password_reset_codes SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [
+    row.user_id,
+  ]);
+  return { outcome: 'ok', userId: row.user_id };
 }
 
 export function resetEmail(to: string, code: string): Mail {

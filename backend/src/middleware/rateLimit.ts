@@ -97,6 +97,13 @@ export const registerRateLimit = [
 ];
 
 export const forgotPasswordRateLimit = [
-  rateLimit({ name: 'forgot-email', limit: 3, windowSeconds: 3600, key: byEmail }),
+  rateLimit({ name: 'forgot-email', limit: 10, windowSeconds: 3600, key: byEmail }),
   rateLimit({ name: 'forgot-address', limit: 20, windowSeconds: 3600, key: byAddress }),
+];
+
+// Guesses are already capped per reset request (5 tries). This only slows one address
+// trying many requests, and it shares nothing with sign-in: a flood of wrong
+// passwords must not stop the owner from resetting.
+export const resetPasswordRateLimit = [
+  rateLimit({ name: 'reset-address', limit: 50, windowSeconds: 900, key: byAddress }),
 ];
