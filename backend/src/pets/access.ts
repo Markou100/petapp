@@ -59,6 +59,16 @@ export function requireEntry(permission: Permission, param: string = 'id') {
   };
 }
 
+// Guards a route addressed by the id of a reminder: the pet is found through the reminder.
+export function requireReminder(permission: Permission, param: string = 'id') {
+  return (req: PetRequest, res: Response, next: NextFunction) => {
+    pool
+      .query('SELECT pet_id FROM reminders WHERE id = $1', [req.params[param]])
+      .then((found) => check(req, res, next, found.rows[0]?.pet_id ?? null, permission))
+      .catch(next);
+  };
+}
+
 export class AccessError extends Error {
   constructor(public code: 'not_found' | 'forbidden') {
     super(code);

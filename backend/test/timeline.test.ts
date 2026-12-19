@@ -233,14 +233,6 @@ test('weights come back in date order whatever order they were added in', async 
   ]);
 });
 
-test('due vaccinations still list a vaccination with a next-due date', async () => {
-  await add({ type: 'vaccination', entry_date: '2025-01-10', title: 'Rabies', next_due_date: '2026-01-10' });
-  await add({ type: 'vaccination', entry_date: '2025-01-10', title: 'No due date' });
-  const res = await api().get('/api/reminders/due-vaccinations').set(carer.auth);
-  expect(res.body.map((v: any) => [v.vaccine_name, v.pet_name, v.next_due_date])).toEqual([['Rabies', 'Rex', '2026-01-10']]);
-  expect((await api().get('/api/reminders/due-vaccinations').set(stranger.auth)).body).toEqual([]);
-});
-
 test("account export carries the timeline with file addresses, and no other owner's entries", async () => {
   const entry = (await add({ type: 'note', entry_date: '2026-01-01', title: 'Mine' })).body.id;
   await attach(entry, PNG, 'a.png');

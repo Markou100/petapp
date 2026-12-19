@@ -1,25 +1,24 @@
 import { Router } from 'express';
-import { createReminder, getReminders, deleteReminder, getDueVaccinations } from './controller';
 import { authMiddleware } from '../middleware/auth';
-import { validate, validateParam } from '../middleware/validate';
+import { validateParam } from '../middleware/validate';
+import { asyncHandler } from '../http/errors';
+import { requirePet, requireReminder } from '../pets/access';
+import { createReminder, deleteReminder, listReminders, markDone, updateReminder } from './controller';
 
+// Routes under /api/pets/:petId
+export const petRemindersRouter = Router({ mergeParams: true });
+
+petRemindersRouter.post('/reminders', requirePet('edit'), asyncHandler(createReminder));
+
+// Routes under /api/reminders
 const router = Router();
 
-router.post(
-  '/',
-  authMiddleware,
-  validate([
-    { field: 'title', required: true, type: 'string', minLength: 1, maxLength: 200 },
-    { field: 'date', required: true, type: 'date' },
-    { field: 'pet_id', type: 'uuid' },
-  ]),
-  createReminder
-);
+router.get('/', authMiddleware, asyncHandler(listReminders));
 
-router.get('/', authMiddleware, getReminders);
+router.put('/:id', authMiddleware, validateParam('id', 'uuid'), requireReminder('edit'), asyncHandler(updateReminder));
 
-router.delete('/:id', authMiddleware, validateParam('id', 'uuid'), deleteReminder);
+router.delete('/:id', authMiddleware, validateParam('id', 'uuid'), requireReminder('edit'), asyncHandler(deleteReminder));
 
-router.get('/due-vaccinations', authMiddleware, getDueVaccinations);
+router.post('/:id/done', authMiddleware, validateParam('id', 'uuid'), requireReminder('view'), asyncHandler(markDone));
 
 export default router;

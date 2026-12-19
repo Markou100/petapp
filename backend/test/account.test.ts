@@ -42,7 +42,7 @@ test("export contains the owner's profile, pets with their records, reminders, a
   await addPet(nikos.id, 'Bella');
   await testPool.query("INSERT INTO timeline_entries (pet_id, type, entry_date, title) VALUES ($1, 'vaccination', '2026-01-10', 'Rabies')", [rex]);
   await testPool.query("INSERT INTO timeline_entries (pet_id, type, entry_date, title) VALUES ($1, 'vet_visit', '2026-02-01', 'Check-up')", [rex]);
-  await testPool.query("INSERT INTO reminders (user_id, pet_id, title, date) VALUES ($1, $2, 'Food', '2026-03-01')", [maria.id, rex]);
+  await testPool.query("INSERT INTO reminders (pet_id, type, title, next_due_on) VALUES ($1, 'custom', 'Food', '2026-03-01')", [rex]);
 
   const res = await request(createApp()).get('/api/users/me/export').set(maria.auth);
   expect(res.status).toBe(200);
@@ -51,7 +51,7 @@ test("export contains the owner's profile, pets with their records, reminders, a
   expect(res.body.user.terms_version).toBe('2026-12');
   expect(res.body.pets.map((p: any) => p.name)).toEqual(['Rex']);
   expect(res.body.pets[0].timeline.map((e: any) => e.title)).toEqual(['Check-up', 'Rabies']);
-  expect(res.body.reminders[0].title).toBe('Food');
+  expect(res.body.pets[0].reminders[0].title).toBe('Food');
   expect(JSON.stringify(res.body)).not.toContain('Bella');
   expect(JSON.stringify(res.body)).not.toContain('nikos@example.com');
 });

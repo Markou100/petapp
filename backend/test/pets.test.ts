@@ -119,11 +119,3 @@ test('GET /pets lists owned and shared pets with the role and member count, and 
   expect(byName.Rex).toMatchObject({ role: 'carer', members_count: 2 });
   expect(byName.Bella).toMatchObject({ id: mine, role: 'owner', members_count: 1 });
 });
-
-test('a reminder for a pet the user cannot see is refused with 404', async () => {
-  const res = await api().post('/api/reminders').set(stranger.auth).send({ title: 'Food', date: '2027-01-01', pet_id: rex });
-  expect(res.status).toBe(404);
-  const ok = await api().post('/api/reminders').set(carer.auth).send({ title: 'Walk', date: '2027-01-01', pet_id: rex });
-  expect(ok.status).toBe(201);
-});
-

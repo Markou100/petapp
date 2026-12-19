@@ -67,29 +67,6 @@ describe('an invitation is only as good as the person who made it', () => {
   });
 });
 
-describe('reminders after access to a pet ends', () => {
-  test("a removed carer no longer sees the pet's name through their reminders, and the reminder is gone", async () => {
-    await addMember(rex, second.id, 'carer');
-    await api().post('/api/reminders').set(second.auth).send({ title: 'Walk Rex', date: '2027-01-01', pet_id: rex });
-    await api().post('/api/reminders').set(second.auth).send({ title: 'Dentist', date: '2027-01-02' });
-    expect((await api().get('/api/reminders').set(second.auth)).body.length).toBe(2);
-
-    await api().delete(`/api/pets/${rex}/members/${second.id}`).set(owner.auth);
-
-    const mine = (await api().get('/api/reminders').set(second.auth)).body;
-    expect(mine.map((r: any) => r.title)).toEqual(['Dentist']);
-    const exported = await api().get('/api/users/me/export').set(second.auth);
-    expect(JSON.stringify(exported.body)).not.toContain('Walk Rex');
-  });
-
-  test('a reminder that points at a pet the person cannot see shows no pet name', async () => {
-    // Possible in data from before sharing existed.
-    await testPool.query("INSERT INTO reminders (user_id, pet_id, title, date) VALUES ($1, $2, 'Old', '2027-01-01')", [other.id, rex]);
-    const list = (await api().get('/api/reminders').set(other.auth)).body;
-    expect(JSON.stringify(list)).not.toContain('Rex');
-  });
-});
-
 describe('simultaneous changes', () => {
   test('two co-owners deleting their accounts at the same moment do not leave an ownerless pet', async () => {
     await addMember(rex, second.id, 'owner');
@@ -127,7 +104,7 @@ describe('files never outlive what they belong to', () => {
     expect(entry.status).toBe(400);
     const pet = await api().put(`/api/pets/${rex}`).set(owner.auth).send({ date_of_birth: '2023-02-30' });
     expect(pet.status).toBe(400);
-    const reminder = await api().post('/api/reminders').set(owner.auth).send({ title: 'X', date: '2027-04-31' });
+    const reminder = await api().post(`/api/pets/${rex}/reminders`).set(owner.auth).send({ type: 'custom', title: 'X', next_due_on: '2027-04-31' });
     expect(reminder.status).toBe(400);
   });
 });

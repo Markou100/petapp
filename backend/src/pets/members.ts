@@ -46,8 +46,6 @@ export async function removeMember(pool: Pool, petId: string, actorId: string, u
     await requireAnOwner(client, petId);
 
     await revokeInvitationsBy(client, petId, userId);
-    // Their reminders about this pet go with their access to it.
-    await client.query('DELETE FROM reminders WHERE user_id = $1 AND pet_id = $2', [userId, petId]);
   });
 }
 

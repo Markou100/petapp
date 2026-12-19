@@ -7,6 +7,7 @@ import { asyncHandler } from '../http/errors';
 import { requirePet } from './access';
 import { petSharingRouter } from './sharing-routes';
 import { petTimelineRouter } from '../timeline/routes';
+import { petRemindersRouter } from '../reminders/routes';
 
 const router = Router();
 
@@ -39,5 +40,6 @@ router.delete(
 
 router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petSharingRouter);
 router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petTimelineRouter);
+router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petRemindersRouter);
 
 export default router;

@@ -3,6 +3,7 @@ import { env } from '../config/env';
 import { presentPet } from '../pets/controller';
 import { removeStoredFiles } from '../files/storage';
 import { timelineOfPets } from '../timeline/controller';
+import { remindersOfPets } from '../reminders/controller';
 
 // Everything the app holds about one person, for them to download.
 export async function exportAccount(pool: Pool, userId: string) {
@@ -34,16 +35,8 @@ export async function exportAccount(pool: Pool, userId: string) {
 
   const timeline = await timelineOfPets(pool, petIds);
 
-  // Reminders about a pet are included only while the person still shares that pet.
-  const reminders = (
-    await pool.query(
-      `SELECT r.* FROM reminders r
-       WHERE r.user_id = $1
-         AND (r.pet_id IS NULL OR EXISTS (SELECT 1 FROM pet_members m WHERE m.pet_id = r.pet_id AND m.user_id = $1))
-       ORDER BY r.date`,
-      [userId]
-    )
-  ).rows;
+  // Reminders belong to pets; the ones of owned pets go with them.
+  const reminders = await remindersOfPets(pool, petIds);
   const notifications = (
     await pool.query(
       'SELECT id, type, title, body, data, is_read, created_at FROM notifications WHERE user_id = $1 ORDER BY created_at',
@@ -57,9 +50,9 @@ export async function exportAccount(pool: Pool, userId: string) {
     pets: pets.map((pet) => ({
       ...presentPet(pet),
       timeline: timeline.filter((entry) => entry.pet_id === pet.id),
+      reminders: reminders.filter((reminder) => reminder.pet_id === pet.id),
     })),
     shared_with_me: sharedWithMe,
-    reminders,
     notifications,
   };
 }
