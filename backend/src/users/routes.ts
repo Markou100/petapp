@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getProfile, updateProfile } from './controller';
+import { getProfile, updateProfile, exportMyAccount, deleteMyAccount } from './controller';
 import { authMiddleware } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 
@@ -16,5 +16,9 @@ router.put(
   ]),
   updateProfile
 );
+
+router.get('/me/export', authMiddleware, exportMyAccount);
+
+router.delete('/me', authMiddleware, deleteMyAccount);
 
 export default router;
