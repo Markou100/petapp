@@ -69,6 +69,16 @@ It is not a medical record system. The state registry (pet.gov.gr, ΕΜΖΣ) alr
 - Notifications sent from the server: offers matching a wish list, lost-pet alerts, sightings and found reports for the owner's own pet, invitations to share a pet, and a shared reminder being marked done by someone else. Reminders themselves and nearby-pet notifications are raised on the phone.
 - Each kind of notification has its own switch. Offers are capped at a few a week and held during night hours. Alerts about the owner's own missing pet are never held.
 
+## Needed from the project owner before release
+
+These cannot be created by a developer; each needs the owner's own account or decision.
+
+- An email-sending (SMTP) account, for password reset emails.
+- Google OAuth client IDs for the Android and iOS apps, for Google sign-in.
+- A paid Apple Developer account, for Apple sign-in and for publishing on the App Store.
+- The privacy terms: the text itself (written or checked by a lawyer) and a public address where it can be read.
+- A Firebase project, for notifications sent from the server.
+
 ## Open questions
 
 - How shops pay: placement fee, per redeemed offer, or free during the pilot.

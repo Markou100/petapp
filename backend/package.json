@@ -7,7 +7,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "migrate": "ts-node --transpile-only src/db/migrate-cli.ts",
     "migrate:prod": "node dist/db/migrate-cli.js",
     "create-admin": "ts-node --transpile-only src/db/create-admin-cli.ts",
