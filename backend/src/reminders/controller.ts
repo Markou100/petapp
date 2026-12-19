@@ -31,9 +31,13 @@ export const createReminder = async (req: AuthRequest, res: Response) => {
 export const getReminders = async (req: AuthRequest, res: Response) => {
   try {
     const result = await pool.query(
+      // A pet's name is shown only while the person still shares that pet.
       `SELECT r.*, p.name as pet_name FROM reminders r
        LEFT JOIN pets p ON r.pet_id = p.id
-       WHERE r.user_id = $1 ORDER BY r.date ASC`,
+         AND EXISTS (SELECT 1 FROM pet_members m WHERE m.pet_id = p.id AND m.user_id = r.user_id)
+       WHERE r.user_id = $1
+         AND (r.pet_id IS NULL OR p.id IS NOT NULL)
+       ORDER BY r.date ASC`,
       [req.userId]
     );
 

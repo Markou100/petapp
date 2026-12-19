@@ -37,7 +37,16 @@ export async function exportAccount(pool: Pool, userId: string) {
   const history = (
     await pool.query('SELECT * FROM medical_history WHERE pet_id = ANY($1) ORDER BY date', [petIds])
   ).rows;
-  const reminders = (await pool.query('SELECT * FROM reminders WHERE user_id = $1 ORDER BY date', [userId])).rows;
+  // Reminders about a pet are included only while the person still shares that pet.
+  const reminders = (
+    await pool.query(
+      `SELECT r.* FROM reminders r
+       WHERE r.user_id = $1
+         AND (r.pet_id IS NULL OR EXISTS (SELECT 1 FROM pet_members m WHERE m.pet_id = r.pet_id AND m.user_id = $1))
+       ORDER BY r.date`,
+      [userId]
+    )
+  ).rows;
   const notifications = (
     await pool.query(
       'SELECT id, type, title, body, data, is_read, created_at FROM notifications WHERE user_id = $1 ORDER BY created_at',
@@ -51,7 +60,12 @@ export async function exportAccount(pool: Pool, userId: string) {
     pets: pets.map((pet) => ({
       ...presentPet(pet),
       vaccinations: vaccinations.filter((v) => v.pet_id === pet.id),
-      medical_history: history.filter((h) => h.pet_id === pet.id),
+      medical_history: history
+        .filter((h) => h.pet_id === pet.id)
+        .map(({ attachment_file_id, ...entry }) => ({
+          ...entry,
+          attachment_url: attachment_file_id ? `/api/files/${attachment_file_id}` : null,
+        })),
     })),
     shared_with_me: sharedWithMe,
     reminders,
@@ -68,13 +82,21 @@ export async function deleteAccount(pool: Pool, userId: string, uploadsDir: stri
   try {
     await client.query('BEGIN');
 
+    // Hold every pet this person shares, in a fixed order, before deciding which ones
+    // they alone own. Without this, two co-owners deleting their accounts at the same
+    // moment would each see the other and leave the pet with no owner.
+    await client.query(
+      `SELECT id FROM pets WHERE id IN (SELECT pet_id FROM pet_members WHERE user_id = $1)
+       ORDER BY id FOR UPDATE`,
+      [userId]
+    );
+
     const sole = await client.query(
       `SELECT m.pet_id FROM pet_members m
        WHERE m.user_id = $1 AND m.role = 'owner'
          AND NOT EXISTS (
            SELECT 1 FROM pet_members o WHERE o.pet_id = m.pet_id AND o.role = 'owner' AND o.user_id <> $1
-         )
-       FOR UPDATE`,
+         )`,
       [userId]
     );
     const petIds = sole.rows.map((r) => r.pet_id);
@@ -84,6 +106,12 @@ export async function deleteAccount(pool: Pool, userId: string, uploadsDir: stri
     ).rows.map((r) => r.stored_name);
 
     await client.query('DELETE FROM pets WHERE id = ANY($1)', [petIds]);
+
+    // Codes this person handed out for pets that live on stop working with them.
+    await client.query(
+      'UPDATE pet_invitations SET revoked_at = NOW() WHERE created_by = $1 AND accepted_at IS NULL AND revoked_at IS NULL',
+      [userId]
+    );
 
     // A shop outlives the account that registered it.
     await client.query('UPDATE stores SET owner_id = NULL WHERE owner_id = $1', [userId]);

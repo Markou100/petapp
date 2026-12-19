@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { Pool } from 'pg';
-import { PetRole } from './access';
+import { PetRole, withPetLocked } from './access';
 import { MAX_MEMBERS } from './members';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I, which people confuse
@@ -33,19 +33,22 @@ const display = (code: string) => code.match(/.{4}/g)!.join('-');
 
 // Creates an invitation and returns its code. The code is shown once; only its hash is kept.
 export async function createInvitation(pool: Pool, petId: string, createdBy: string, role: PetRole) {
-  const open = await pool.query(
-    'SELECT count(*)::int AS n FROM pet_invitations WHERE pet_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > NOW()',
-    [petId]
-  );
-  if (open.rows[0].n >= MAX_OPEN_INVITATIONS) throw new InvitationError('too_many');
+  return withPetLocked(pool, petId, createdBy, 'manage', async (client) => {
+    // Counted while the pet is held, so simultaneous requests cannot pass the limit together.
+    const open = await client.query(
+      'SELECT count(*)::int AS n FROM pet_invitations WHERE pet_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > NOW()',
+      [petId]
+    );
+    if (open.rows[0].n >= MAX_OPEN_INVITATIONS) throw new InvitationError('too_many');
 
-  const code = newCode();
-  const created = await pool.query(
-    `INSERT INTO pet_invitations (pet_id, role, code_hash, created_by, expires_at)
-     VALUES ($1, $2, $3, $4, NOW() + make_interval(days => $5)) RETURNING id, role, expires_at, created_at`,
-    [petId, role, hashCode(code), createdBy, DAYS_VALID]
-  );
-  return { ...created.rows[0], code: display(code) };
+    const code = newCode();
+    const created = await client.query(
+      `INSERT INTO pet_invitations (pet_id, role, code_hash, created_by, expires_at)
+       VALUES ($1, $2, $3, $4, NOW() + make_interval(days => $5)) RETURNING id, role, expires_at, created_at`,
+      [petId, role, hashCode(code), createdBy, DAYS_VALID]
+    );
+    return { ...created.rows[0], code: display(code) };
+  });
 }
 
 export async function listInvitations(pool: Pool, petId: string) {
@@ -66,22 +69,31 @@ export async function revokeInvitation(pool: Pool, petId: string, invitationId: 
   return result.rows.length > 0;
 }
 
-// Joins the pet an invitation code is for. A wrong, used, expired or revoked code all fail the same way.
+// Joins the pet an invitation code is for. A wrong, used, expired or revoked code all fail
+// the same way, and so does a code whose maker is no longer an owner of the pet.
 export async function acceptInvitation(pool: Pool, userId: string, code: string): Promise<{ pet_id: string; role: PetRole }> {
+  const codeHash = hashCode(code);
+  const live = 'accepted_at IS NULL AND revoked_at IS NULL AND expires_at > NOW()';
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
+    // The pet is locked first, the same order every other change uses, then the invitation is read again.
+    const pointer = await client.query(`SELECT pet_id FROM pet_invitations WHERE code_hash = $1 AND ${live}`, [codeHash]);
+    if (!pointer.rows[0]) throw new InvitationError('invalid_invitation');
+    await client.query('SELECT id FROM pets WHERE id = $1 FOR UPDATE', [pointer.rows[0].pet_id]);
+
     const found = await client.query(
-      `SELECT id, pet_id, role FROM pet_invitations
-       WHERE code_hash = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > NOW()
-       FOR UPDATE`,
-      [hashCode(code)]
+      `SELECT i.id, i.pet_id, i.role FROM pet_invitations i
+       JOIN pet_members maker ON maker.pet_id = i.pet_id AND maker.user_id = i.created_by AND maker.role = 'owner'
+       WHERE i.code_hash = $1 AND ${live.replace(/(\w+_at)/g, 'i.$1')}
+       FOR UPDATE OF i`,
+      [codeHash]
     );
     const invitation = found.rows[0];
     if (!invitation) throw new InvitationError('invalid_invitation');
 
-    await client.query('SELECT id FROM pets WHERE id = $1 FOR UPDATE', [invitation.pet_id]);
     const members = await client.query('SELECT user_id FROM pet_members WHERE pet_id = $1', [invitation.pet_id]);
     if (members.rows.some((m) => m.user_id === userId)) throw new InvitationError('already_member');
     if (members.rows.length >= MAX_MEMBERS) throw new InvitationError('too_many');

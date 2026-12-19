@@ -1,4 +1,5 @@
 import { NextFunction, Response } from 'express';
+import { Pool, PoolClient } from 'pg';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middleware/auth';
 import { sendError } from '../http/errors';
@@ -58,4 +59,46 @@ export function requireRecord(kind: keyof typeof RECORD_TABLES, permission: Perm
       .then((found) => check(req, res, next, found.rows[0]?.pet_id ?? null, permission))
       .catch(next);
   };
+}
+
+export class AccessError extends Error {
+  constructor(public code: 'not_found' | 'forbidden') {
+    super(code);
+  }
+}
+
+export function sendAccessError(res: Response, error: AccessError): Response {
+  return error.code === 'forbidden'
+    ? sendError(res, 403, 'forbidden', 'You do not have permission to do this')
+    : sendError(res, 404, 'not_found', 'Not found');
+}
+
+// Runs a change to a pet in one transaction that holds the pet and checks the
+// caller's role again at that moment. The route guard above answers early; this is
+// what makes the answer still true when the write happens, for example after a
+// slow upload during which the caller was removed. Changes to one pet run one at a time.
+export async function withPetLocked<T>(
+  pool: Pool,
+  petId: string,
+  userId: string,
+  permission: Permission,
+  work: (client: PoolClient, role: PetRole) => Promise<T>
+): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT id FROM pets WHERE id = $1 FOR UPDATE', [petId]);
+    const role = await petRole(client, userId, petId);
+    if (!role) throw new AccessError('not_found');
+    if (!can(role, permission)) throw new AccessError('forbidden');
+
+    const result = await work(client, role);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }

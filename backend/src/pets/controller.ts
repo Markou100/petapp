@@ -1,8 +1,9 @@
 import { Response } from 'express';
 import { pool } from '../config/db';
 import { sendError } from '../http/errors';
-import { PetRequest } from './access';
-import { deleteFiles, FileError, PHOTO, removeStoredFiles, sendFileError, storeFile } from '../files/storage';
+import { AccessError, PetRequest, sendAccessError, withPetLocked } from './access';
+import { FileError, forgetFiles, PHOTO, prepareFile, recordFile, removeStoredFiles, sendFileError } from '../files/storage';
+import { isRealDate } from '../middleware/validate';
 
 export const SPECIES = ['dog', 'cat', 'rabbit', 'bird', 'rodent', 'reptile', 'fish', 'other'];
 
@@ -47,7 +48,7 @@ function readFields(body: any): { error: string } | { values: Record<string, unk
     } else if (field === 'microchip' && !/^[0-9]{15}$/.test(value)) {
       return { error: 'microchip must be exactly 15 digits' };
     } else if (field === 'date_of_birth' || field === 'deceased_at') {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) return { error: `${field} must be a date (YYYY-MM-DD)` };
+      if (!isRealDate(value)) return { error: `${field} must be a date (YYYY-MM-DD)` };
       if (new Date(value).getTime() > Date.now()) return { error: `${field} cannot be in the future` };
     } else {
       const max = { name: 100, breed: 100, colour: 60, notes: 2000 }[field as string];
@@ -125,15 +126,19 @@ export const updatePet = async (req: PetRequest, res: Response) => {
 
   const columns = Object.keys(read.values);
   try {
-    const result = columns.length
-      ? await pool.query(
-          `UPDATE pets SET ${columns.map((c, i) => `${c} = $${i + 1}`).join(', ')}, updated_at = NOW()
-           WHERE id = $${columns.length + 1} RETURNING *`,
-          [...columns.map((c) => read.values[c]), req.petId]
-        )
-      : await pool.query('SELECT * FROM pets WHERE id = $1', [req.petId]);
-    res.json(presentPet(result.rows[0], { role: req.petRole }));
+    const row = await withPetLocked(pool, req.petId!, req.userId!, 'edit', async (client) => {
+      const result = columns.length
+        ? await client.query(
+            `UPDATE pets SET ${columns.map((c, i) => `${c} = $${i + 1}`).join(', ')}, updated_at = NOW()
+             WHERE id = $${columns.length + 1} RETURNING *`,
+            [...columns.map((c) => read.values[c]), req.petId]
+          )
+        : await client.query('SELECT * FROM pets WHERE id = $1', [req.petId]);
+      return result.rows[0];
+    });
+    res.json(presentPet(row, { role: req.petRole }));
   } catch (error) {
+    if (error instanceof AccessError) return sendAccessError(res, error);
     if (isDuplicateMicrochip(error)) {
       return sendError(res, 400, 'validation_failed', 'This microchip number is already registered to a pet');
     }
@@ -142,43 +147,65 @@ export const updatePet = async (req: PetRequest, res: Response) => {
 };
 
 export const deletePet = async (req: PetRequest, res: Response) => {
-  const files = await pool.query('SELECT stored_name FROM files WHERE pet_id = $1', [req.petId]);
-  await pool.query('DELETE FROM pets WHERE id = $1', [req.petId]);
-  // The rows went with the pet; the files go once that is certain.
-  removeStoredFiles(files.rows.map((r) => r.stored_name));
+  let storedNames: string[] = [];
+  try {
+    storedNames = await withPetLocked(pool, req.petId!, req.userId!, 'manage', async (client) => {
+      // Listed while the pet is held, so no upload can slip in between the list and the delete.
+      const files = await client.query('SELECT stored_name FROM files WHERE pet_id = $1', [req.petId]);
+      await client.query('DELETE FROM pets WHERE id = $1', [req.petId]);
+      return files.rows.map((r) => r.stored_name);
+    });
+  } catch (error) {
+    if (error instanceof AccessError) return sendAccessError(res, error);
+    throw error;
+  }
+  removeStoredFiles(storedNames);
   res.status(204).send();
 };
 
 export const setPhoto = async (req: PetRequest, res: Response) => {
   if (!req.file) return sendError(res, 400, 'validation_failed', 'photo is required');
 
-  let stored;
+  let prepared;
   try {
-    stored = await storeFile(pool, {
-      petId: req.petId!,
-      uploadedBy: req.userId!,
-      buffer: req.file.buffer,
-      originalName: req.file.originalname,
-      ...PHOTO,
-    });
+    prepared = await prepareFile(req.file, PHOTO);
   } catch (error) {
     if (error instanceof FileError) return sendFileError(res, error);
     throw error;
   }
 
-  const before = await pool.query('SELECT photo_file_id FROM pets WHERE id = $1', [req.petId]);
-  const updated = await pool.query('UPDATE pets SET photo_file_id = $1, updated_at = NOW() WHERE id = $2 RETURNING *', [
-    stored.id,
-    req.petId,
-  ]);
-  if (before.rows[0].photo_file_id) await deleteFiles(pool, [before.rows[0].photo_file_id]);
-
-  res.json(presentPet(updated.rows[0], { role: req.petRole }));
+  try {
+    // The caller's access is checked again here: an upload can take long enough for it to change.
+    const { row, replaced } = await withPetLocked(pool, req.petId!, req.userId!, 'edit', async (client) => {
+      const before = await client.query('SELECT photo_file_id FROM pets WHERE id = $1', [req.petId]);
+      const fileId = await recordFile(client, req.petId!, req.userId!, prepared);
+      const updated = await client.query(
+        'UPDATE pets SET photo_file_id = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
+        [fileId, req.petId]
+      );
+      return { row: updated.rows[0], replaced: await forgetFiles(client, [before.rows[0].photo_file_id]) };
+    });
+    removeStoredFiles(replaced);
+    res.json(presentPet(row, { role: req.petRole }));
+  } catch (error) {
+    // Nothing recorded it, so the new file must not stay on disk.
+    removeStoredFiles([prepared.storedName]);
+    if (error instanceof AccessError) return sendAccessError(res, error);
+    throw error;
+  }
 };
 
 export const removePhoto = async (req: PetRequest, res: Response) => {
-  const before = await pool.query('SELECT photo_file_id FROM pets WHERE id = $1', [req.petId]);
-  await pool.query('UPDATE pets SET photo_file_id = NULL, updated_at = NOW() WHERE id = $1', [req.petId]);
-  if (before.rows[0].photo_file_id) await deleteFiles(pool, [before.rows[0].photo_file_id]);
-  res.status(204).send();
+  try {
+    const removed = await withPetLocked(pool, req.petId!, req.userId!, 'edit', async (client) => {
+      const before = await client.query('SELECT photo_file_id FROM pets WHERE id = $1', [req.petId]);
+      await client.query('UPDATE pets SET photo_file_id = NULL, updated_at = NOW() WHERE id = $1', [req.petId]);
+      return forgetFiles(client, [before.rows[0].photo_file_id]);
+    });
+    removeStoredFiles(removed);
+    res.status(204).send();
+  } catch (error) {
+    if (error instanceof AccessError) return sendAccessError(res, error);
+    throw error;
+  }
 };

@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { pool } from '../config/db';
-import { PetRequest } from '../pets/access';
-import { ATTACHMENT, deleteFiles, FileError, sendFileError, storeFile } from '../files/storage';
+import { AccessError, PetRequest, sendAccessError, withPetLocked } from '../pets/access';
+import { ATTACHMENT, FileError, forgetFiles, prepareFile, recordFile, removeStoredFiles, sendFileError } from '../files/storage';
 
 // Access is decided before these run: requirePet / requireRecord set req.petId.
 
@@ -48,29 +48,33 @@ export const deleteVaccination = async (req: PetRequest, res: Response) => {
 export const createMedicalEntry = async (req: PetRequest, res: Response) => {
   const { date, description } = req.body;
 
-  let attachmentId: string | null = null;
+  let prepared = null;
   if (req.file) {
     try {
-      const stored = await storeFile(pool, {
-        petId: req.petId!,
-        uploadedBy: req.userId!,
-        buffer: req.file.buffer,
-        originalName: req.file.originalname,
-        ...ATTACHMENT,
-      });
-      attachmentId = stored.id;
+      prepared = await prepareFile(req.file, ATTACHMENT);
     } catch (error) {
       if (error instanceof FileError) return sendFileError(res, error);
       throw error;
     }
   }
 
-  const result = await pool.query(
-    `INSERT INTO medical_history (pet_id, date, description, created_by, attachment_file_id)
-     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [req.petId, date, description, req.userId, attachmentId]
-  );
-  res.status(201).json(presentEntry(result.rows[0]));
+  try {
+    const row = await withPetLocked(pool, req.petId!, req.userId!, 'edit', async (client) => {
+      const fileId = prepared ? await recordFile(client, req.petId!, req.userId!, prepared) : null;
+      const result = await client.query(
+        `INSERT INTO medical_history (pet_id, date, description, created_by, attachment_file_id)
+         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+        [req.petId, date, description, req.userId, fileId]
+      );
+      return result.rows[0];
+    });
+    res.status(201).json(presentEntry(row));
+  } catch (error) {
+    // The entry was not saved, so its file must not stay on disk.
+    if (prepared) removeStoredFiles([prepared.storedName]);
+    if (error instanceof AccessError) return sendAccessError(res, error);
+    throw error;
+  }
 };
 
 export const getMedicalHistory = async (req: PetRequest, res: Response) => {
@@ -79,11 +83,18 @@ export const getMedicalHistory = async (req: PetRequest, res: Response) => {
 };
 
 export const deleteMedicalEntry = async (req: PetRequest, res: Response) => {
-  const removed = await pool.query(
-    'DELETE FROM medical_history WHERE id = $1 AND pet_id = $2 RETURNING attachment_file_id',
-    [req.params.id, req.petId]
-  );
-  const fileId = removed.rows[0]?.attachment_file_id;
-  if (fileId) await deleteFiles(pool, [fileId]);
-  res.status(204).send();
+  try {
+    const removed = await withPetLocked(pool, req.petId!, req.userId!, 'edit', async (client) => {
+      const entry = await client.query(
+        'DELETE FROM medical_history WHERE id = $1 AND pet_id = $2 RETURNING attachment_file_id',
+        [req.params.id, req.petId]
+      );
+      return forgetFiles(client, [entry.rows[0]?.attachment_file_id ?? null]);
+    });
+    removeStoredFiles(removed);
+    res.status(204).send();
+  } catch (error) {
+    if (error instanceof AccessError) return sendAccessError(res, error);
+    throw error;
+  }
 };

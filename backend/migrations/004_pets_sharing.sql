@@ -61,11 +61,11 @@ CREATE INDEX idx_files_pet ON files(pet_id);
 ALTER TABLE pets ADD COLUMN photo_file_id UUID REFERENCES files(id) ON DELETE SET NULL;
 ALTER TABLE medical_history ADD COLUMN attachment_file_id UUID REFERENCES files(id) ON DELETE SET NULL;
 
--- Carry over files stored under the old path columns.
+-- Carry over files stored under the old path columns. Two old paths that end in the
+-- same file name would collide here; the migration then stops rather than lose one.
 INSERT INTO files (pet_id, uploaded_by, stored_name, mime, size_bytes)
 SELECT id, owner_id, regexp_replace(photo_url, '^.*/', ''), 'application/octet-stream', 0
-FROM pets WHERE photo_url IS NOT NULL AND photo_url <> ''
-ON CONFLICT (stored_name) DO NOTHING;
+FROM pets WHERE photo_url IS NOT NULL AND photo_url <> '';
 
 UPDATE pets p SET photo_file_id = f.id
 FROM files f
@@ -73,8 +73,7 @@ WHERE p.photo_url IS NOT NULL AND f.pet_id = p.id AND f.stored_name = regexp_rep
 
 INSERT INTO files (pet_id, uploaded_by, stored_name, mime, size_bytes)
 SELECT pet_id, created_by, regexp_replace(attachment_url, '^.*/', ''), 'application/octet-stream', 0
-FROM medical_history WHERE attachment_url IS NOT NULL AND attachment_url <> ''
-ON CONFLICT (stored_name) DO NOTHING;
+FROM medical_history WHERE attachment_url IS NOT NULL AND attachment_url <> '';
 
 UPDATE medical_history h SET attachment_file_id = f.id
 FROM files f

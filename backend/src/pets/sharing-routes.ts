@@ -4,13 +4,14 @@ import { authMiddleware, AuthRequest } from '../middleware/auth';
 import { validate, validateParam } from '../middleware/validate';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler, sendError } from '../http/errors';
-import { PetRequest, requirePet } from './access';
+import { AccessError, PetRequest, requirePet, sendAccessError } from './access';
 import { listMembers, MemberError, removeMember, setMemberRole } from './members';
 import { acceptInvitation, createInvitation, InvitationError, listInvitations, revokeInvitation } from './invitations';
 
 const ROLES = ['owner', 'carer'];
 
 function sendMemberError(res: Response, error: unknown) {
+  if (error instanceof AccessError) return sendAccessError(res, error);
   if (error instanceof MemberError) {
     return error.code === 'last_owner'
       ? sendError(res, 400, 'last_owner', 'A pet must keep at least one owner')
@@ -37,7 +38,7 @@ petSharingRouter.post(
   requirePet('view'),
   asyncHandler(async (req: PetRequest, res) => {
     try {
-      await removeMember(pool, req.petId!, req.userId!);
+      await removeMember(pool, req.petId!, req.userId!, req.userId!);
       res.status(204).send();
     } catch (error) {
       sendMemberError(res, error);
@@ -51,7 +52,7 @@ petSharingRouter.delete(
   requirePet('manage'),
   asyncHandler(async (req: PetRequest, res) => {
     try {
-      await removeMember(pool, req.petId!, req.params.userId);
+      await removeMember(pool, req.petId!, req.userId!, req.params.userId);
       res.status(204).send();
     } catch (error) {
       sendMemberError(res, error);
@@ -66,7 +67,7 @@ petSharingRouter.put(
   validate([{ field: 'role', required: true, type: 'enum', enum: ROLES }]),
   asyncHandler(async (req: PetRequest, res) => {
     try {
-      await setMemberRole(pool, req.petId!, req.params.userId, req.body.role);
+      await setMemberRole(pool, req.petId!, req.userId!, req.params.userId, req.body.role);
       res.json({ user_id: req.params.userId, role: req.body.role });
     } catch (error) {
       sendMemberError(res, error);
@@ -90,6 +91,7 @@ petSharingRouter.post(
     try {
       res.status(201).json(await createInvitation(pool, req.petId!, req.userId!, req.body.role));
     } catch (error) {
+      if (error instanceof AccessError) return sendAccessError(res, error);
       if (error instanceof InvitationError) {
         return sendError(res, 400, 'validation_failed', 'This pet already has the most open invitations allowed');
       }

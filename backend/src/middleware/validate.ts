@@ -15,6 +15,13 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
+// True for a calendar date that exists: 2026-02-31 does not.
+export function isRealDate(value: string): boolean {
+  if (!DATE_REGEX.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 export const validate = (rules: ValidationRule[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
     const errors: string[] = [];
@@ -44,7 +51,7 @@ export const validate = (rules: ValidationRule[]) => {
         errors.push(`${rule.field} must be a valid UUID`);
       }
 
-      if (rule.type === 'date' && !DATE_REGEX.test(value)) {
+      if (rule.type === 'date' && !isRealDate(value)) {
         errors.push(`${rule.field} must be a valid date (YYYY-MM-DD)`);
       }
 

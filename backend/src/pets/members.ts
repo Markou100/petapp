@@ -1,5 +1,5 @@
 import { Pool, PoolClient } from 'pg';
-import { PetRole } from './access';
+import { PetRole, withPetLocked } from './access';
 
 export const MAX_MEMBERS = 10;
 
@@ -19,45 +19,47 @@ export async function listMembers(pool: Pool, petId: string) {
   return result.rows;
 }
 
-// Runs a change to a pet's members while holding the pet, so two changes at once
-// cannot both pass the "still has an owner" check and leave the pet with none.
-async function withPetLocked<T>(pool: Pool, petId: string, change: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT id FROM pets WHERE id = $1 FOR UPDATE', [petId]);
-    const result = await change(client);
-
-    const owners = await client.query("SELECT 1 FROM pet_members WHERE pet_id = $1 AND role = 'owner' LIMIT 1", [petId]);
-    if (owners.rows.length === 0) throw new MemberError('last_owner');
-
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
+// An invitation is only as good as the person who made it: when they stop being
+// an owner of the pet, the codes they handed out stop working.
+export async function revokeInvitationsBy(client: PoolClient, petId: string, userId: string): Promise<void> {
+  await client.query(
+    `UPDATE pet_invitations SET revoked_at = NOW()
+     WHERE pet_id = $1 AND created_by = $2 AND accepted_at IS NULL AND revoked_at IS NULL`,
+    [petId, userId]
+  );
 }
 
-// Removes a member (also used when someone leaves). A pet always keeps at least one owner.
-export async function removeMember(pool: Pool, petId: string, userId: string): Promise<void> {
-  await withPetLocked(pool, petId, async (client) => {
+async function requireAnOwner(client: PoolClient, petId: string): Promise<void> {
+  const owners = await client.query("SELECT 1 FROM pet_members WHERE pet_id = $1 AND role = 'owner' LIMIT 1", [petId]);
+  if (owners.rows.length === 0) throw new MemberError('last_owner');
+}
+
+// Removes a member; `actorId` is who asks. Someone leaving passes their own id for both,
+// which needs only `view`; removing another person needs `manage`. A pet always keeps an owner.
+export async function removeMember(pool: Pool, petId: string, actorId: string, userId: string): Promise<void> {
+  await withPetLocked(pool, petId, actorId, actorId === userId ? 'view' : 'manage', async (client) => {
     const removed = await client.query('DELETE FROM pet_members WHERE pet_id = $1 AND user_id = $2 RETURNING user_id', [
       petId,
       userId,
     ]);
     if (removed.rows.length === 0) throw new MemberError('not_found');
+    await requireAnOwner(client, petId);
+
+    await revokeInvitationsBy(client, petId, userId);
+    // Their reminders about this pet go with their access to it.
+    await client.query('DELETE FROM reminders WHERE user_id = $1 AND pet_id = $2', [userId, petId]);
   });
 }
 
-export async function setMemberRole(pool: Pool, petId: string, userId: string, role: PetRole): Promise<void> {
-  await withPetLocked(pool, petId, async (client) => {
+export async function setMemberRole(pool: Pool, petId: string, actorId: string, userId: string, role: PetRole): Promise<void> {
+  await withPetLocked(pool, petId, actorId, 'manage', async (client) => {
     const updated = await client.query(
       'UPDATE pet_members SET role = $3 WHERE pet_id = $1 AND user_id = $2 RETURNING user_id',
       [petId, userId, role]
     );
     if (updated.rows.length === 0) throw new MemberError('not_found');
+    await requireAnOwner(client, petId);
+
+    if (role !== 'owner') await revokeInvitationsBy(client, petId, userId);
   });
 }

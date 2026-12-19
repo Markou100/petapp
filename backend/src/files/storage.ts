@@ -3,7 +3,6 @@ import fs from 'fs';
 import path from 'path';
 import multer from 'multer';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
-import { Pool } from 'pg';
 import { env } from '../config/env';
 import { sendError } from '../http/errors';
 
@@ -34,34 +33,66 @@ export function detectType(buffer: Buffer): string | null {
   return null;
 }
 
+// Where a stored file lives. A name that would lead outside the uploads folder is refused.
 export function storedPath(storedName: string): string {
-  return path.join(env.uploadsDir, storedName);
+  const root = path.resolve(env.uploadsDir) + path.sep;
+  const resolved = path.resolve(env.uploadsDir, storedName);
+  if (!resolved.startsWith(root)) throw new Error('Stored file name leads outside the uploads folder');
+  return resolved;
 }
 
-// Checks an uploaded file and keeps it under a random name. Throws FileError when it is not acceptable.
-export async function storeFile(
-  pool: Pool,
-  input: { petId: string; uploadedBy: string; buffer: Buffer; originalName?: string; allowed: string[]; maxBytes: number }
-): Promise<{ id: string; mime: string; size_bytes: number }> {
-  const mime = detectType(input.buffer);
-  if (!mime || !input.allowed.includes(mime)) throw new FileError('file_rejected');
-  if (input.buffer.length > input.maxBytes) throw new FileError('file_too_large');
+export interface PreparedFile {
+  storedName: string;
+  mime: string;
+  size: number;
+  originalName: string | null;
+}
+
+interface Queryable {
+  query: (text: string, params?: unknown[]) => Promise<{ rows: any[] }>;
+}
+
+// Checks an uploaded file and writes it to disk under a random name. Throws FileError
+// when it is not acceptable. The caller records it with recordFile, and removes it
+// from disk if that does not happen.
+export async function prepareFile(
+  file: { buffer: Buffer; originalname?: string },
+  rules: { allowed: string[]; maxBytes: number }
+): Promise<PreparedFile> {
+  const mime = detectType(file.buffer);
+  if (!mime || !rules.allowed.includes(mime)) throw new FileError('file_rejected');
+  if (file.buffer.length > rules.maxBytes) throw new FileError('file_too_large');
 
   const storedName = crypto.randomBytes(24).toString('hex');
   await fs.promises.mkdir(env.uploadsDir, { recursive: true });
-  await fs.promises.writeFile(storedPath(storedName), input.buffer, { mode: 0o600 });
+  await fs.promises.writeFile(storedPath(storedName), file.buffer, { mode: 0o600 });
 
-  try {
-    const created = await pool.query(
-      `INSERT INTO files (pet_id, uploaded_by, stored_name, mime, size_bytes, original_name)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, mime, size_bytes`,
-      [input.petId, input.uploadedBy, storedName, mime, input.buffer.length, (input.originalName || '').slice(0, 200) || null]
-    );
-    return created.rows[0];
-  } catch (error) {
-    await fs.promises.unlink(storedPath(storedName)).catch(() => undefined);
-    throw error;
-  }
+  return {
+    storedName,
+    mime,
+    size: file.buffer.length,
+    originalName: (file.originalname || '').slice(0, 200) || null,
+  };
+}
+
+// Records a prepared file as belonging to a pet. Pass the transaction's connection so the
+// record appears together with whatever points at it.
+export async function recordFile(db: Queryable, petId: string, uploadedBy: string, file: PreparedFile): Promise<string> {
+  const created = await db.query(
+    `INSERT INTO files (pet_id, uploaded_by, stored_name, mime, size_bytes, original_name)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    [petId, uploadedBy, file.storedName, file.mime, file.size, file.originalName]
+  );
+  return created.rows[0].id;
+}
+
+// Deletes file records on the transaction's connection and returns the names to remove
+// from disk once the transaction has committed.
+export async function forgetFiles(db: Queryable, fileIds: (string | null)[]): Promise<string[]> {
+  const ids = fileIds.filter((id): id is string => !!id);
+  if (ids.length === 0) return [];
+  const removed = await db.query('DELETE FROM files WHERE id = ANY($1) RETURNING stored_name', [ids]);
+  return removed.rows.map((r) => r.stored_name);
 }
 
 // Removes stored files from disk. A missing file is fine; a name that points outside the folder is skipped.
@@ -78,13 +109,6 @@ export function removeStoredFiles(storedNames: string[], uploadsDir: string = en
       }
     }
   }
-}
-
-// Deletes file rows and then their files. Call after the rows that pointed at them are gone or changed.
-export async function deleteFiles(pool: Pool, fileIds: string[]): Promise<void> {
-  if (fileIds.length === 0) return;
-  const removed = await pool.query('DELETE FROM files WHERE id = ANY($1) RETURNING stored_name', [fileIds]);
-  removeStoredFiles(removed.rows.map((r) => r.stored_name));
 }
 
 const receiver = multer({ storage: multer.memoryStorage(), limits: { fileSize: UPLOAD_HARD_LIMIT, files: 1 } });
