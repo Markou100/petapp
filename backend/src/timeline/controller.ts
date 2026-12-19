@@ -3,6 +3,7 @@ import { PoolClient } from 'pg';
 import { pool } from '../config/db';
 import { sendError } from '../http/errors';
 import { todayInAthens } from '../http/dates';
+import { syncLinkedReminder } from '../reminders/linked';
 import { isRealDate } from '../middleware/validate';
 import { AccessError, PetRequest, sendAccessError, withPetLocked } from '../pets/access';
 import {
@@ -175,7 +176,10 @@ export const createEntry = async (req: PetRequest, res: Response) => {
         [req.petId, req.userId, ...columns.map((c) => read.values[c])]
       );
       if (read.values.type === 'weight') await refreshCurrentWeight(client, req.petId!);
-      return (await loadEntries(client, 'e.id = $1', [created.rows[0].id]))[0];
+      const entry = (await loadEntries(client, 'e.id = $1', [created.rows[0].id]))[0];
+      // A next-due date gets its reminder in the same step.
+      await syncLinkedReminder(client, entry);
+      return entry;
     });
     res.status(201).json(entry);
   } catch (error) {
@@ -205,7 +209,9 @@ export const updateEntry = async (req: PetRequest, res: Response) => {
         );
       }
       if (current.type === 'weight') await refreshCurrentWeight(client, req.petId!);
-      return { entry: (await loadEntries(client, 'e.id = $1', [current.id]))[0] };
+      const entry = (await loadEntries(client, 'e.id = $1', [current.id]))[0];
+      await syncLinkedReminder(client, entry, current.next_due_date);
+      return { entry };
     });
 
     if ('missing' in result) return sendError(res, 404, 'not_found', 'Not found');
