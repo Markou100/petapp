@@ -1,0 +1,71 @@
+import { Response } from 'express';
+import { AuthRequest } from '../middleware/auth';
+import { pool } from '../config/db';
+
+export const createReminder = async (req: AuthRequest, res: Response) => {
+  const { title, date, pet_id } = req.body;
+
+  if (!title || !date) {
+    return res.status(400).json({ error: 'Title and date required' });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO reminders (user_id, pet_id, title, date) VALUES ($1, $2, $3, $4) RETURNING *`,
+      [req.userId, pet_id, title, date]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to create reminder' });
+  }
+};
+
+export const getReminders = async (req: AuthRequest, res: Response) => {
+  try {
+    const result = await pool.query(
+      `SELECT r.*, p.name as pet_name FROM reminders r
+       LEFT JOIN pets p ON r.pet_id = p.id
+       WHERE r.user_id = $1 ORDER BY r.date ASC`,
+      [req.userId]
+    );
+
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to get reminders' });
+  }
+};
+
+export const deleteReminder = async (req: AuthRequest, res: Response) => {
+  try {
+    const result = await pool.query('DELETE FROM reminders WHERE id = $1 AND user_id = $2 RETURNING id', [
+      req.params.id,
+      req.userId,
+    ]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Reminder not found' });
+    }
+
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete reminder' });
+  }
+};
+
+export const getDueVaccinations = async (req: AuthRequest, res: Response) => {
+  try {
+    const result = await pool.query(
+      `SELECT v.*, p.name as pet_name FROM vaccinations v
+       JOIN pets p ON v.pet_id = p.id
+       WHERE p.owner_id = $1 AND v.next_due_date IS NOT NULL
+       AND v.next_due_date <= CURRENT_DATE + INTERVAL '30 days'
+       ORDER BY v.next_due_date ASC`,
+      [req.userId]
+    );
+
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to get due vaccinations' });
+  }
+};

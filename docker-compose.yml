@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: petapp
+      POSTGRES_PASSWORD: petapp
+      POSTGRES_DB: petapp
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+
+  backend:
+    build: ./backend
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://petapp:petapp@db:5432/petapp
+      JWT_SECRET: your-super-secret-jwt-key-change-in-production
+    depends_on:
+      - db
+    volumes:
+      - ./backend/uploads:/app/uploads
+
+volumes:
+  postgres_data:
