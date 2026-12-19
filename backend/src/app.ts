@@ -5,6 +5,7 @@ import authRoutes from './auth/routes';
 import userRoutes from './users/routes';
 import petRoutes from './pets/routes';
 import { invitationsRouter } from './pets/sharing-routes';
+import fileRoutes from './files/routes';
 import medicalRecordsRoutes from './medical-records/routes';
 import reminderRoutes from './reminders/routes';
 import storeRoutes from './stores/routes';
@@ -26,7 +27,6 @@ export function createApp(): express.Express {
   }));
 
   app.use(express.json({ limit: '10mb' }));
-  app.use('/uploads', express.static('uploads'));
 
   app.use('/api', apiRateLimit);
 
@@ -38,6 +38,7 @@ export function createApp(): express.Express {
   app.use('/api/users', userRoutes);
   app.use('/api/pets', petRoutes);
   app.use('/api/invitations', invitationsRouter);
+  app.use('/api/files', fileRoutes);
   app.use('/api/medical', medicalRecordsRoutes);
   app.use('/api/reminders', reminderRoutes);
   app.use('/api/stores', storeRoutes);

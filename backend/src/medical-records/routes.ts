@@ -12,6 +12,7 @@ import { authMiddleware } from '../middleware/auth';
 import { validate, validateParam } from '../middleware/validate';
 import { asyncHandler } from '../http/errors';
 import { requirePet, requireRecord } from '../pets/access';
+import { receiveFile } from '../files/storage';
 
 const router = Router();
 
@@ -62,6 +63,7 @@ router.post(
   authMiddleware,
   validateParam('petId', 'uuid'),
   requirePet('edit'),
+  receiveFile('attachment'),
   validate([
     { field: 'date', required: true, type: 'date' },
     { field: 'description', required: true, type: 'string', minLength: 1, maxLength: 5000 },

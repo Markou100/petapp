@@ -1,8 +1,7 @@
-import fs from 'fs';
-import path from 'path';
 import { Pool } from 'pg';
 import { env } from '../config/env';
 import { presentPet } from '../pets/controller';
+import { removeStoredFiles } from '../files/storage';
 
 // Everything the app holds about one person, for them to download.
 export async function exportAccount(pool: Pool, userId: string) {
@@ -58,22 +57,6 @@ export async function exportAccount(pool: Pool, userId: string) {
     reminders,
     notifications,
   };
-}
-
-// Removes stored files from disk. A missing file is fine; a name that points outside the folder is skipped.
-export function removeStoredFiles(storedNames: string[], uploadsDir: string = env.uploadsDir): void {
-  const root = path.resolve(uploadsDir) + path.sep;
-  for (const name of storedNames) {
-    const resolved = path.resolve(uploadsDir, name);
-    if (!resolved.startsWith(root)) continue;
-    try {
-      fs.unlinkSync(resolved);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        console.error('Could not delete an uploaded file:', (error as Error).message);
-      }
-    }
-  }
 }
 
 // Deletes a person's account. Pets they alone own go with them, files included;

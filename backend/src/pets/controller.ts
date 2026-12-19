@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { pool } from '../config/db';
 import { sendError } from '../http/errors';
 import { PetRequest } from './access';
+import { deleteFiles, FileError, PHOTO, removeStoredFiles, sendFileError, storeFile } from '../files/storage';
 
 export const SPECIES = ['dog', 'cat', 'rabbit', 'bird', 'rodent', 'reptile', 'fish', 'other'];
 
@@ -141,6 +142,43 @@ export const updatePet = async (req: PetRequest, res: Response) => {
 };
 
 export const deletePet = async (req: PetRequest, res: Response) => {
+  const files = await pool.query('SELECT stored_name FROM files WHERE pet_id = $1', [req.petId]);
   await pool.query('DELETE FROM pets WHERE id = $1', [req.petId]);
+  // The rows went with the pet; the files go once that is certain.
+  removeStoredFiles(files.rows.map((r) => r.stored_name));
+  res.status(204).send();
+};
+
+export const setPhoto = async (req: PetRequest, res: Response) => {
+  if (!req.file) return sendError(res, 400, 'validation_failed', 'photo is required');
+
+  let stored;
+  try {
+    stored = await storeFile(pool, {
+      petId: req.petId!,
+      uploadedBy: req.userId!,
+      buffer: req.file.buffer,
+      originalName: req.file.originalname,
+      ...PHOTO,
+    });
+  } catch (error) {
+    if (error instanceof FileError) return sendFileError(res, error);
+    throw error;
+  }
+
+  const before = await pool.query('SELECT photo_file_id FROM pets WHERE id = $1', [req.petId]);
+  const updated = await pool.query('UPDATE pets SET photo_file_id = $1, updated_at = NOW() WHERE id = $2 RETURNING *', [
+    stored.id,
+    req.petId,
+  ]);
+  if (before.rows[0].photo_file_id) await deleteFiles(pool, [before.rows[0].photo_file_id]);
+
+  res.json(presentPet(updated.rows[0], { role: req.petRole }));
+};
+
+export const removePhoto = async (req: PetRequest, res: Response) => {
+  const before = await pool.query('SELECT photo_file_id FROM pets WHERE id = $1', [req.petId]);
+  await pool.query('UPDATE pets SET photo_file_id = NULL, updated_at = NOW() WHERE id = $1', [req.petId]);
+  if (before.rows[0].photo_file_id) await deleteFiles(pool, [before.rows[0].photo_file_id]);
   res.status(204).send();
 };

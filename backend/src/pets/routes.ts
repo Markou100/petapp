@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { createPet, getPets, getPet, updatePet, deletePet } from './controller';
+import { createPet, getPets, getPet, updatePet, deletePet, setPhoto, removePhoto } from './controller';
+import { receiveFile } from '../files/storage';
 import { authMiddleware } from '../middleware/auth';
 import { validateParam } from '../middleware/validate';
 import { asyncHandler } from '../http/errors';
@@ -17,6 +18,23 @@ router.get('/:id', authMiddleware, validateParam('id', 'uuid'), requirePet('view
 router.put('/:id', authMiddleware, validateParam('id', 'uuid'), requirePet('edit', 'id'), asyncHandler(updatePet));
 
 router.delete('/:id', authMiddleware, validateParam('id', 'uuid'), requirePet('manage', 'id'), asyncHandler(deletePet));
+
+router.post(
+  '/:petId/photo',
+  authMiddleware,
+  validateParam('petId', 'uuid'),
+  requirePet('edit'),
+  receiveFile('photo'),
+  asyncHandler(setPhoto)
+);
+
+router.delete(
+  '/:petId/photo',
+  authMiddleware,
+  validateParam('petId', 'uuid'),
+  requirePet('edit'),
+  asyncHandler(removePhoto)
+);
 
 router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petSharingRouter);
 

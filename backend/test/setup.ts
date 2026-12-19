@@ -1,3 +1,6 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { Pool, types } from 'pg';
 
 // Same rule as the application: calendar dates stay as text.
@@ -8,6 +11,8 @@ const testDatabaseUrl = process.env.TEST_DATABASE_URL || 'postgresql://localhost
 process.env.DATABASE_URL = testDatabaseUrl;
 process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-1234';
 process.env.CORS_ORIGINS = 'http://localhost:5173';
+// Uploads made by tests go to a throwaway folder, never the real one.
+process.env.UPLOADS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'petapp-test-uploads-'));
 process.env.GOOGLE_CLIENT_IDS = 'test-google-client';
 process.env.APPLE_CLIENT_IDS = 'gr.petapp.test';
 
