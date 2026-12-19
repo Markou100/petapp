@@ -1,148 +1,65 @@
 import { Response } from 'express';
-import { AuthRequest } from '../middleware/auth';
 import { pool } from '../config/db';
+import { PetRequest } from '../pets/access';
 
-const canAccessPet = async (petId: string, userId: string): Promise<boolean> => {
+// Access is decided before these run: requirePet / requireRecord set req.petId.
+
+function presentEntry(row: any) {
+  const { attachment_file_id, ...entry } = row;
+  return { ...entry, attachment_url: attachment_file_id ? `/api/files/${attachment_file_id}` : null };
+}
+
+export const createVaccination = async (req: PetRequest, res: Response) => {
+  const { vaccine_name, date_administered, next_due_date } = req.body;
   const result = await pool.query(
-    'SELECT 1 FROM pets WHERE id = $1 AND owner_id = $2',
-    [petId, userId]
+    `INSERT INTO vaccinations (pet_id, vaccine_name, date_administered, next_due_date)
+     VALUES ($1, $2, $3, $4) RETURNING *`,
+    [req.petId, vaccine_name, date_administered, next_due_date || null]
   );
-  return result.rows.length > 0;
+  res.status(201).json(result.rows[0]);
 };
 
-export const createVaccination = async (req: AuthRequest, res: Response) => {
-  const { petId } = req.params;
+export const getVaccinations = async (req: PetRequest, res: Response) => {
+  const result = await pool.query(
+    'SELECT * FROM vaccinations WHERE pet_id = $1 ORDER BY date_administered DESC',
+    [req.petId]
+  );
+  res.json(result.rows);
+};
+
+export const updateVaccination = async (req: PetRequest, res: Response) => {
   const { vaccine_name, date_administered, next_due_date } = req.body;
-
-  if (!vaccine_name || !date_administered) {
-    return res.status(400).json({ error: 'Vaccine name and date required' });
-  }
-
-  try {
-    if (!(await canAccessPet(petId, req.userId!))) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-
-    const result = await pool.query(
-      `INSERT INTO vaccinations (pet_id, vaccine_name, date_administered, next_due_date)
-       VALUES ($1, $2, $3, $4) RETURNING *`,
-      [petId, vaccine_name, date_administered, next_due_date]
-    );
-
-    res.status(201).json(result.rows[0]);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to create vaccination' });
-  }
+  const result = await pool.query(
+    `UPDATE vaccinations SET vaccine_name = COALESCE($1, vaccine_name),
+     date_administered = COALESCE($2, date_administered),
+     next_due_date = COALESCE($3, next_due_date)
+     WHERE id = $4 AND pet_id = $5 RETURNING *`,
+    [vaccine_name, date_administered, next_due_date, req.params.id, req.petId]
+  );
+  res.json(result.rows[0]);
 };
 
-export const getVaccinations = async (req: AuthRequest, res: Response) => {
-  const { petId } = req.params;
-
-  try {
-    if (!(await canAccessPet(petId, req.userId!))) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-
-    const result = await pool.query(
-      'SELECT * FROM vaccinations WHERE pet_id = $1 ORDER BY date_administered DESC',
-      [petId]
-    );
-
-    res.json(result.rows);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to get vaccinations' });
-  }
+export const deleteVaccination = async (req: PetRequest, res: Response) => {
+  await pool.query('DELETE FROM vaccinations WHERE id = $1 AND pet_id = $2', [req.params.id, req.petId]);
+  res.status(204).send();
 };
 
-export const updateVaccination = async (req: AuthRequest, res: Response) => {
-  const { id } = req.params;
-  const { vaccine_name, date_administered, next_due_date } = req.body;
-
-  try {
-    const result = await pool.query(
-      `UPDATE vaccinations SET vaccine_name = COALESCE($1, vaccine_name),
-       date_administered = COALESCE($2, date_administered),
-       next_due_date = COALESCE($3, next_due_date)
-       WHERE id = $4 RETURNING *`,
-      [vaccine_name, date_administered, next_due_date, id]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Vaccination not found' });
-    }
-
-    res.json(result.rows[0]);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to update vaccination' });
-  }
-};
-
-export const deleteVaccination = async (req: AuthRequest, res: Response) => {
-  try {
-    const result = await pool.query('DELETE FROM vaccinations WHERE id = $1 RETURNING id', [req.params.id]);
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Vaccination not found' });
-    }
-
-    res.status(204).send();
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to delete vaccination' });
-  }
-};
-
-export const createMedicalEntry = async (req: AuthRequest, res: Response) => {
-  const { petId } = req.params;
+export const createMedicalEntry = async (req: PetRequest, res: Response) => {
   const { date, description } = req.body;
-  const attachment_url = req.file?.path;
-
-  if (!date || !description) {
-    return res.status(400).json({ error: 'Date and description required' });
-  }
-
-  try {
-    if (!(await canAccessPet(petId, req.userId!))) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-
-    const result = await pool.query(
-      `INSERT INTO medical_history (pet_id, date, description, attachment_url, created_by)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [petId, date, description, attachment_url, req.userId]
-    );
-
-    res.status(201).json(result.rows[0]);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to create medical entry' });
-  }
+  const result = await pool.query(
+    `INSERT INTO medical_history (pet_id, date, description, created_by)
+     VALUES ($1, $2, $3, $4) RETURNING *`,
+    [req.petId, date, description, req.userId]
+  );
+  res.status(201).json(presentEntry(result.rows[0]));
 };
 
-export const getMedicalHistory = async (req: AuthRequest, res: Response) => {
-  const { petId } = req.params;
-
-  try {
-    if (!(await canAccessPet(petId, req.userId!))) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-
-    const result = await pool.query('SELECT * FROM medical_history WHERE pet_id = $1 ORDER BY date DESC', [petId]);
-
-    res.json(result.rows);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to get medical history' });
-  }
+export const getMedicalHistory = async (req: PetRequest, res: Response) => {
+  const result = await pool.query('SELECT * FROM medical_history WHERE pet_id = $1 ORDER BY date DESC', [req.petId]);
+  res.json(result.rows.map(presentEntry));
 };
 
-export const deleteMedicalEntry = async (req: AuthRequest, res: Response) => {
-  try {
-    const result = await pool.query('DELETE FROM medical_history WHERE id = $1 RETURNING id', [req.params.id]);
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Entry not found' });
-    }
-
-    res.status(204).send();
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to delete entry' });
-  }
+export const deleteMedicalEntry = async (req: PetRequest, res: Response) => {
+  await pool.query('DELETE FROM medical_history WHERE id = $1 AND pet_id = $2', [req.params.id, req.petId]);
+  res.status(204).send();
 };

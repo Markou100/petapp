@@ -10,53 +10,79 @@ import {
 } from './controller';
 import { authMiddleware } from '../middleware/auth';
 import { validate, validateParam } from '../middleware/validate';
-import multer from 'multer';
+import { asyncHandler } from '../http/errors';
+import { requirePet, requireRecord } from '../pets/access';
 
-const upload = multer({ dest: 'uploads/' });
 const router = Router();
 
 router.post(
   '/pets/:petId/vaccinations',
   authMiddleware,
   validateParam('petId', 'uuid'),
+  requirePet('edit'),
   validate([
     { field: 'vaccine_name', required: true, type: 'string', minLength: 1, maxLength: 200 },
     { field: 'date_administered', required: true, type: 'date' },
     { field: 'next_due_date', type: 'date' },
   ]),
-  createVaccination
+  asyncHandler(createVaccination)
 );
 
-router.get('/pets/:petId/vaccinations', authMiddleware, validateParam('petId', 'uuid'), getVaccinations);
+router.get(
+  '/pets/:petId/vaccinations',
+  authMiddleware,
+  validateParam('petId', 'uuid'),
+  requirePet('view'),
+  asyncHandler(getVaccinations)
+);
 
 router.put(
   '/vaccinations/:id',
   authMiddleware,
   validateParam('id', 'uuid'),
+  requireRecord('vaccination', 'edit'),
   validate([
     { field: 'vaccine_name', type: 'string', minLength: 1, maxLength: 200 },
     { field: 'date_administered', type: 'date' },
     { field: 'next_due_date', type: 'date' },
   ]),
-  updateVaccination
+  asyncHandler(updateVaccination)
 );
 
-router.delete('/vaccinations/:id', authMiddleware, validateParam('id', 'uuid'), deleteVaccination);
+router.delete(
+  '/vaccinations/:id',
+  authMiddleware,
+  validateParam('id', 'uuid'),
+  requireRecord('vaccination', 'edit'),
+  asyncHandler(deleteVaccination)
+);
 
 router.post(
   '/pets/:petId/history',
   authMiddleware,
   validateParam('petId', 'uuid'),
-  upload.single('attachment'),
+  requirePet('edit'),
   validate([
     { field: 'date', required: true, type: 'date' },
     { field: 'description', required: true, type: 'string', minLength: 1, maxLength: 5000 },
   ]),
-  createMedicalEntry
+  asyncHandler(createMedicalEntry)
 );
 
-router.get('/pets/:petId/history', authMiddleware, validateParam('petId', 'uuid'), getMedicalHistory);
+router.get(
+  '/pets/:petId/history',
+  authMiddleware,
+  validateParam('petId', 'uuid'),
+  requirePet('view'),
+  asyncHandler(getMedicalHistory)
+);
 
-router.delete('/history/:id', authMiddleware, validateParam('id', 'uuid'), deleteMedicalEntry);
+router.delete(
+  '/history/:id',
+  authMiddleware,
+  validateParam('id', 'uuid'),
+  requireRecord('history', 'edit'),
+  asyncHandler(deleteMedicalEntry)
+);
 
 export default router;

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import path from 'path';
 
 export interface Env {
   port: number;
@@ -12,6 +13,7 @@ export interface Env {
   mailFrom?: string;
   googleClientIds: string[];
   appleClientIds: string[];
+  uploadsDir: string;
   redisUrl?: string;
 }
 
@@ -68,7 +70,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 
   const termsVersion = source.TERMS_VERSION || '2026-12';
 
-  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, termsVersion, nodeEnv, smtpUrl, mailFrom, googleClientIds, appleClientIds, redisUrl: source.REDIS_URL || undefined };
+  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, termsVersion, nodeEnv, smtpUrl, mailFrom, googleClientIds, appleClientIds, uploadsDir: path.resolve(source.UPLOADS_DIR || 'uploads'), redisUrl: source.REDIS_URL || undefined };
 }
 
 export const env = loadEnv();

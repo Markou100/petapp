@@ -18,7 +18,7 @@ test('an owner can register, add a pet and list it', async () => {
   const reg = await register('a@example.com');
   expect(reg.status).toBe(201);
   const auth = { Authorization: `Bearer ${reg.body.token}` };
-  const pet = await request(app).post('/api/pets').set(auth).field('name', 'Rex').field('species', 'dog');
+  const pet = await request(app).post('/api/pets').set(auth).send({ name: 'Rex', species: 'dog' });
   expect(pet.status).toBe(201);
   rexId = pet.body.id;
   const list = await request(app).get('/api/pets').set(auth);
@@ -48,7 +48,7 @@ test("one owner cannot read another owner's medical history", async () => {
   const res = await request(createApp())
     .get(`/api/medical/pets/${rexId}/history`)
     .set({ Authorization: `Bearer ${login.body.token}` });
-  expect(res.status).toBe(403);
+  expect(res.status).toBe(404);
 });
 
 test('an owner can read and update their profile', async () => {

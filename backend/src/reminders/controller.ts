@@ -1,6 +1,8 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { pool } from '../config/db';
+import { sendError } from '../http/errors';
+import { petRole } from '../pets/access';
 
 export const createReminder = async (req: AuthRequest, res: Response) => {
   const { title, date, pet_id } = req.body;
@@ -10,6 +12,11 @@ export const createReminder = async (req: AuthRequest, res: Response) => {
   }
 
   try {
+    // A reminder may only point at a pet its author can see.
+    if (pet_id && !(await petRole(pool, req.userId!, pet_id))) {
+      return sendError(res, 404, 'not_found', 'Not found');
+    }
+
     const result = await pool.query(
       `INSERT INTO reminders (user_id, pet_id, title, date) VALUES ($1, $2, $3, $4) RETURNING *`,
       [req.userId, pet_id, title, date]
@@ -58,7 +65,8 @@ export const getDueVaccinations = async (req: AuthRequest, res: Response) => {
     const result = await pool.query(
       `SELECT v.*, p.name as pet_name FROM vaccinations v
        JOIN pets p ON v.pet_id = p.id
-       WHERE p.owner_id = $1 AND v.next_due_date IS NOT NULL
+       JOIN pet_members m ON m.pet_id = p.id AND m.user_id = $1
+       WHERE v.next_due_date IS NOT NULL
        AND v.next_due_date <= CURRENT_DATE + INTERVAL '30 days'
        ORDER BY v.next_due_date ASC`,
       [req.userId]

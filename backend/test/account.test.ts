@@ -5,22 +5,10 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import { createAdmin } from '../src/db/create-admin';
 import { deleteAccount, exportAccount } from '../src/users/account';
+import { addFile, addPet as addPetRow, newUser, PASSWORD } from './helpers';
 import { resetDatabase, testPool } from './setup';
 
-const PASSWORD = 'correct-horse-9';
-
-async function newOwner(email: string) {
-  const res = await request(createApp()).post('/api/auth/register').send({ email, password: PASSWORD, accepted_terms: true });
-  return { id: res.body.user.id as string, auth: { Authorization: `Bearer ${res.body.token}` } };
-}
-
-async function addPet(ownerId: string, name: string, photo?: string): Promise<string> {
-  const res = await testPool.query(
-    "INSERT INTO pets (owner_id, name, species, photo_url) VALUES ($1, $2, 'dog', $3) RETURNING id",
-    [ownerId, name, photo || null]
-  );
-  return res.rows[0].id;
-}
+const newOwner = (email: string) => newUser(email);
 
 function containsKey(value: unknown, key: string): boolean {
   if (Array.isArray(value)) return value.some((v) => containsKey(v, key));
@@ -28,6 +16,16 @@ function containsKey(value: unknown, key: string): boolean {
     return Object.entries(value).some(([k, v]) => k === key || containsKey(v, key));
   }
   return false;
+}
+
+// A pet with an optional stored photo file.
+async function addPet(ownerId: string, name: string, storedName?: string): Promise<string> {
+  const pet = await addPetRow(ownerId, name);
+  if (storedName) {
+    const file = await addFile(pet, storedName);
+    await testPool.query('UPDATE pets SET photo_file_id = $1 WHERE id = $2', [file, pet]);
+  }
+  return pet;
 }
 
 let maria: Awaited<ReturnType<typeof newOwner>>;
@@ -98,29 +96,27 @@ test('after deletion the old token is refused', async () => {
 
 test("deleting removes the owner's files and leaves another owner's file", async () => {
   const uploads = fs.mkdtempSync(path.join(os.tmpdir(), 'petapp-uploads-'));
-  const mine = path.join(uploads, 'mine.jpg');
-  const attachment = path.join(uploads, 'result.pdf');
-  const theirs = path.join(uploads, 'theirs.jpg');
-  for (const f of [mine, attachment, theirs]) fs.writeFileSync(f, 'x');
-  const rex = await addPet(maria.id, 'Rex', mine);
-  await addPet(nikos.id, 'Bella', theirs);
-  await testPool.query("INSERT INTO medical_history (pet_id, date, description, attachment_url) VALUES ($1, '2026-02-01', 'X-ray', $2)", [rex, attachment]);
+  for (const f of ['mine', 'result', 'theirs']) fs.writeFileSync(path.join(uploads, f), 'x');
+  const rex = await addPet(maria.id, 'Rex', 'mine');
+  await addPet(nikos.id, 'Bella', 'theirs');
+  const attachment = await addFile(rex, 'result');
+  await testPool.query("INSERT INTO medical_history (pet_id, date, description, attachment_file_id) VALUES ($1, '2026-02-01', 'X-ray', $2)", [rex, attachment]);
 
   await deleteAccount(testPool, maria.id, uploads);
 
-  expect(fs.existsSync(mine)).toBe(false);
-  expect(fs.existsSync(attachment)).toBe(false);
-  expect(fs.existsSync(theirs)).toBe(true);
+  expect(fs.existsSync(path.join(uploads, 'mine'))).toBe(false);
+  expect(fs.existsSync(path.join(uploads, 'result'))).toBe(false);
+  expect(fs.existsSync(path.join(uploads, 'theirs'))).toBe(true);
 });
 
-test('a stored path outside the uploads folder is not deleted, and a missing file is not an error', async () => {
+test('a stored name pointing outside the uploads folder is not deleted, and a missing file is not an error', async () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'petapp-uploads-'));
   const uploads = path.join(base, 'uploads');
   fs.mkdirSync(uploads);
   const outside = path.join(base, 'outside.txt');
   fs.writeFileSync(outside, 'keep me');
-  await addPet(maria.id, 'Rex', path.join(uploads, '..', 'outside.txt'));
-  await addPet(maria.id, 'Max', path.join(uploads, 'never-existed.jpg'));
+  await addPet(maria.id, 'Rex', '../outside.txt');
+  await addPet(maria.id, 'Max', 'never-existed');
 
   await deleteAccount(testPool, maria.id, uploads);
 

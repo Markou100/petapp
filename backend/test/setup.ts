@@ -1,4 +1,7 @@
-import { Pool } from 'pg';
+import { Pool, types } from 'pg';
+
+// Same rule as the application: calendar dates stay as text.
+types.setTypeParser(types.builtins.DATE, (value) => value);
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL || 'postgresql://localhost:54329/petapp_test';
 
