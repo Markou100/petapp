@@ -30,10 +30,10 @@ class BiometricService {
     await _storage.write(key: _biometricEnabledKey, value: enabled.toString());
   }
 
-  static Future<bool> authenticate() async {
+  static Future<bool> authenticate({String reason = 'Unlock PetApp'}) async {
     try {
       return await _auth.authenticate(
-        localizedReason: 'Authenticate to access PetApp',
+        localizedReason: reason,
         options: const AuthenticationOptions(
           stickyAuth: true,
           biometricOnly: true,
@@ -43,4 +43,20 @@ class BiometricService {
       return false;
     }
   }
+}
+
+/// How long the app may sit in the background before it asks to be unlocked again.
+const lockAfter = Duration(minutes: 5);
+
+/// Whether to ask for a fingerprint or face before showing the app.
+/// [backgroundedAt] is null when the app has just been opened.
+bool shouldLock({
+  required bool enabled,
+  required bool available,
+  required DateTime? backgroundedAt,
+  required DateTime now,
+}) {
+  if (!enabled || !available) return false;
+  if (backgroundedAt == null) return true;
+  return now.difference(backgroundedAt) >= lockAfter;
 }

@@ -53,26 +53,54 @@ class AuthWrapper extends StatefulWidget {
   State<AuthWrapper> createState() => _AuthWrapperState();
 }
 
-class _AuthWrapperState extends State<AuthWrapper> {
-  bool _biometricVerified = false;
+class _AuthWrapperState extends State<AuthWrapper> with WidgetsBindingObserver {
+  bool _locked = false;
   bool _checkingBiometric = true;
+  DateTime? _backgroundedAt;
 
   @override
   void initState() {
     super.initState();
-    _checkBiometric();
+    WidgetsBinding.instance.addObserver(this);
+    _decideLock(backgroundedAt: null);
   }
 
-  Future<void> _checkBiometric() async {
-    // Biometric disabled for testing - skip directly to app
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _backgroundedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed && _backgroundedAt != null) {
+      final since = _backgroundedAt;
+      _backgroundedAt = null;
+      if (!_locked) _decideLock(backgroundedAt: since);
+    }
+  }
+
+  Future<void> _decideLock({required DateTime? backgroundedAt}) async {
+    var enabled = false;
+    var available = false;
+    try {
+      enabled = await BiometricService.isEnabled();
+      available = enabled && await BiometricService.isAvailable();
+    } catch (_) {
+      // If the phone cannot tell us, do not lock the owner out.
+    }
+    if (!mounted) return;
     setState(() {
-      _biometricVerified = true;
+      _locked = _locked ||
+          shouldLock(enabled: enabled, available: available, backgroundedAt: backgroundedAt, now: DateTime.now());
       _checkingBiometric = false;
     });
   }
 
   void _onBiometricSuccess() {
-    setState(() => _biometricVerified = true);
+    setState(() => _locked = false);
   }
 
   @override
@@ -89,7 +117,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
           return const LoginScreen();
         }
 
-        if (!_biometricVerified) {
+        if (_locked) {
           return BiometricScreen(onSuccess: _onBiometricSuccess);
         }
 

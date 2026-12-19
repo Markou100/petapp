@@ -77,6 +77,23 @@ class AuthProvider extends ChangeNotifier {
     await _startSession(response);
   }
 
+  Future<void> signInWithGoogle(String idToken, {bool acceptedTerms = false, String? locale}) =>
+      _signInWithToken('/auth/google', 'id_token', idToken, acceptedTerms, locale);
+
+  Future<void> signInWithApple(String identityToken, {bool acceptedTerms = false, String? locale}) =>
+      _signInWithToken('/auth/apple', 'identity_token', identityToken, acceptedTerms, locale);
+
+  Future<void> _signInWithToken(String path, String field, String token, bool acceptedTerms, String? locale) async {
+    final response = await ApiClient.post(path, {
+      field: token,
+      'accepted_terms': acceptedTerms,
+      if (locale != null) 'locale': locale,
+    });
+    await _startSession(response);
+    // The profile says whether this account has a password, which the account screen needs.
+    await refreshUser();
+  }
+
   Future<void> requestPasswordReset(String email) async {
     await ApiClient.post('/auth/forgot-password', {'email': email});
   }
@@ -118,8 +135,8 @@ class AuthProvider extends ChangeNotifier {
     try {
       _user = await ApiClient.get('/users/me');
       notifyListeners();
-    } catch (e) {
-      debugPrint('Error refreshing user: $e');
+    } catch (_) {
+      // Keep what we have; the next screen that needs the profile asks again.
     }
   }
 }

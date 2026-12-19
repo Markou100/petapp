@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart';
 import '../../core/api_errors.dart';
 import 'auth_provider.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
+import 'social_sign_in.dart';
+import 'terms_checkbox.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  /// Where Google and Apple tokens come from; tests pass their own.
+  final IdentityTokenSource? tokenSource;
+
+  const LoginScreen({super.key, this.tokenSource});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -23,62 +27,51 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isSocialLoading = false;
   String? _error;
 
-  final GoogleSignIn _googleSignIn = GoogleSignIn(
-    scopes: ['email', 'profile'],
-  );
+  late final IdentityTokenSource _tokens = widget.tokenSource ?? PluginIdentityTokenSource();
 
-  Future<void> _signInWithGoogle() async {
+  Future<void> _signInWithProvider(SocialProvider provider) async {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final auth = context.read<AuthProvider>();
+
     setState(() {
       _isSocialLoading = true;
       _error = null;
     });
 
     try {
-      final GoogleSignInAccount? account = await _googleSignIn.signIn();
-      if (account != null) {
-        // In production, you'd send the ID token to your backend
-        final GoogleSignInAuthentication auth = await account.authentication;
-        debugPrint('Google Sign In Success: ${account.email}');
-        debugPrint('ID Token: ${auth.idToken}');
-
-        // For now, show success message
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppLocalizations.of(context).signedInAs(account.email))),
-          );
-          // TODO: Call backend to authenticate with Google token
-          // await context.read<AuthProvider>().loginWithGoogle(auth.idToken);
-        }
-      }
+      await signInWith(provider, source: _tokens, auth: auth, askTerms: _askTerms, locale: locale);
     } catch (e) {
-      final message = AppLocalizations.of(context).googleSignInFailed(e.toString());
-      setState(() => _error = message);
+      if (mounted) setState(() => _error = errorText(l10n, e));
     } finally {
-      setState(() => _isSocialLoading = false);
+      if (mounted) setState(() => _isSocialLoading = false);
     }
   }
 
-  Future<void> _signInWithApple() async {
-    setState(() {
-      _isSocialLoading = true;
-      _error = null;
-    });
-
-    try {
-      // Apple Sign In is only available on iOS/macOS
-      if (!Platform.isIOS && !Platform.isMacOS) {
-        throw Exception(AppLocalizations.of(context).appleSignInUnavailable);
-      }
-
-      // In a real app, you'd use sign_in_with_apple package
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).appleSignInUnavailable)),
-      );
-    } catch (e) {
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
-    } finally {
-      setState(() => _isSocialLoading = false);
-    }
+  /// A new account through Google or Apple still has to accept the privacy terms.
+  Future<bool> _askTerms() async {
+    if (!mounted) return false;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        var ticked = false;
+        final l10n = AppLocalizations.of(context);
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text(l10n.privacyTerms),
+            content: TermsCheckbox(value: ticked, onChanged: (v) => setDialogState(() => ticked = v)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
+              FilledButton(
+                onPressed: ticked ? () => Navigator.pop(context, true) : null,
+                child: Text(l10n.continueLabel),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    return accepted ?? false;
   }
 
   Future<void> _login() async {
@@ -251,18 +244,21 @@ class _LoginScreenState extends State<LoginScreen> {
                         'Google',
                         Icons.g_mobiledata,
                         Colors.red,
-                        _signInWithGoogle,
+                        () => _signInWithProvider(SocialProvider.google),
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: _buildSocialButton(
-                        'Apple',
-                        Icons.apple,
-                        Colors.black,
-                        _signInWithApple,
+                    // Apple sign-in exists on Apple devices only.
+                    if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildSocialButton(
+                          'Apple',
+                          Icons.apple,
+                          Colors.black,
+                          () => _signInWithProvider(SocialProvider.apple),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 32),

@@ -11,9 +11,6 @@
   "orContinueWith": "ή συνεχίστε με",
   "noAccountPrompt": "Δεν έχετε λογαριασμό; ",
   "signUp": "Εγγραφή",
-  "signedInAs": "Συνδεθήκατε ως {email}",
-  "googleSignInFailed": "Η σύνδεση με Google απέτυχε: {error}",
-  "appleSignInUnavailable": "Η σύνδεση με Apple δεν είναι ακόμη διαθέσιμη",
   "createAccount": "Δημιουργία λογαριασμού",
   "confirmPassword": "Επιβεβαίωση κωδικού",
   "passwordMinLength": "Τουλάχιστον 8 χαρακτήρες",
@@ -60,5 +57,9 @@
   "deleteAccountConfirmPassword": "Πληκτρολογήστε τον κωδικό σας για επιβεβαίωση",
   "deleteAccountConfirmEmail": "Πληκτρολογήστε το email σας για επιβεβαίωση",
   "delete": "Διαγραφή",
-  "cancel": "Άκυρο"
+  "cancel": "Άκυρο",
+  "unlockTitle": "Ξεκλείδωμα PetApp",
+  "unlock": "Ξεκλείδωμα",
+  "signOut": "Αποσύνδεση",
+  "continueLabel": "Συνέχεια"
 }

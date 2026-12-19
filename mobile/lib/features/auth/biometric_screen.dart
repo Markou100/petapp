@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../core/biometric_service.dart';
+import 'package:petapp/l10n/app_localizations.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/biometric_service.dart';
+import 'auth_provider.dart';
+
+/// Shown in front of the app until the owner unlocks it with a fingerprint or face.
 class BiometricScreen extends StatefulWidget {
   final VoidCallback onSuccess;
 
@@ -16,22 +21,30 @@ class _BiometricScreenState extends State<BiometricScreen> {
   @override
   void initState() {
     super.initState();
-    _authenticate();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _authenticate());
   }
 
   Future<void> _authenticate() async {
+    if (_isAuthenticating) return;
+    final reason = AppLocalizations.of(context).unlockTitle;
     setState(() => _isAuthenticating = true);
 
-    final success = await BiometricService.authenticate();
-    if (success) {
-      widget.onSuccess();
-    }
-
+    final success = await BiometricService.authenticate(reason: reason);
+    if (!mounted) return;
     setState(() => _isAuthenticating = false);
+    if (success) widget.onSuccess();
+  }
+
+  Future<void> _signOut() async {
+    // Signing out is the way past a lock the owner cannot open; it needs the password to get back in.
+    final auth = context.read<AuthProvider>();
+    await auth.logout();
+    widget.onSuccess();
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -42,24 +55,21 @@ class _BiometricScreenState extends State<BiometricScreen> {
               children: [
                 const Icon(Icons.fingerprint, size: 80, color: Colors.teal),
                 const SizedBox(height: 24),
-                Text(
-                  'Biometric Authentication',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
+                Text(l10n.unlockTitle, style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 16),
-                const Text(
-                  'Use Face ID or Touch ID to unlock',
-                  textAlign: TextAlign.center,
-                ),
+                Text(l10n.biometricUnlockHint, textAlign: TextAlign.center),
                 const SizedBox(height: 32),
                 if (_isAuthenticating)
                   const CircularProgressIndicator()
-                else
+                else ...[
                   FilledButton.icon(
                     onPressed: _authenticate,
                     icon: const Icon(Icons.fingerprint),
-                    label: const Text('Authenticate'),
+                    label: Text(l10n.unlock),
                   ),
+                  const SizedBox(height: 12),
+                  TextButton(onPressed: _signOut, child: Text(l10n.signOut)),
+                ],
               ],
             ),
           ),

@@ -11,23 +11,6 @@
   "orContinueWith": "or continue with",
   "noAccountPrompt": "Don't have an account? ",
   "signUp": "Sign up",
-  "signedInAs": "Signed in as {email}",
-  "@signedInAs": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "googleSignInFailed": "Google sign-in failed: {error}",
-  "@googleSignInFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "appleSignInUnavailable": "Apple sign-in is not available yet",
   "createAccount": "Create account",
   "confirmPassword": "Confirm password",
   "passwordMinLength": "At least 8 characters",
@@ -81,5 +64,9 @@
   "deleteAccountConfirmPassword": "Type your password to confirm",
   "deleteAccountConfirmEmail": "Type your email to confirm",
   "delete": "Delete",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "unlockTitle": "Unlock PetApp",
+  "unlock": "Unlock",
+  "signOut": "Sign out",
+  "continueLabel": "Continue"
 }
