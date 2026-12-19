@@ -10,9 +10,13 @@ import storeRoutes from './stores/routes';
 import notificationRoutes from './notifications/routes';
 import { apiRateLimit } from './middleware/rateLimit';
 import { env } from './config/env';
+import { sendError } from './http/errors';
 
 export function createApp(): express.Express {
   const app = express();
+
+  // How many proxies sit in front of the server; decides which address req.ip reports.
+  app.set('trust proxy', env.trustProxy);
 
   app.use(cors({
     origin: env.corsOrigins,
@@ -38,12 +42,12 @@ export function createApp(): express.Express {
   app.use('/api/notifications', notificationRoutes);
 
   app.use('/api', (req, res) => {
-    res.status(404).json({ error: 'Not found' });
+    sendError(res, 404, 'not_found', 'Not found');
   });
 
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
     console.error('Unhandled error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    sendError(res, 500, 'server_error', 'Internal server error');
   });
 
   return app;

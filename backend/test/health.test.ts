@@ -10,7 +10,7 @@ test('health endpoint answers ok', async () => {
 test('unknown api route answers 404 as JSON', async () => {
   const res = await request(createApp()).get('/api/nope');
   expect(res.status).toBe(404);
-  expect(res.body).toEqual({ error: 'Not found' });
+  expect(res.body).toEqual({ error: 'Not found', code: 'not_found' });
 });
 
 test('a browser origin that is not allowed gets no CORS header', async () => {

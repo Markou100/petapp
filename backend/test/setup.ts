@@ -14,3 +14,9 @@ export async function resetDatabase(): Promise<void> {
   await testPool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(testPool);
 }
+
+// Limits count in memory during tests; start each test with a clean count.
+beforeEach(async () => {
+  const { resetRateLimits } = await import('../src/middleware/rateLimit');
+  await resetRateLimits();
+});

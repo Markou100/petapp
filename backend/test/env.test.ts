@@ -22,3 +22,9 @@ test('splits CORS origins and trims them', () => {
 test('rejects a port that is not a number', () => {
   expect(() => loadEnv({ ...good, PORT: 'abc' })).toThrow(/PORT/);
 });
+
+test('TRUST_PROXY defaults to 0 and rejects non-numbers', () => {
+  expect(loadEnv(good).trustProxy).toBe(0);
+  expect(loadEnv({ ...good, TRUST_PROXY: '1' }).trustProxy).toBe(1);
+  expect(() => loadEnv({ ...good, TRUST_PROXY: 'yes' })).toThrow(/TRUST_PROXY/);
+});

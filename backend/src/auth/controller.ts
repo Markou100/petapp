@@ -3,68 +3,61 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool } from '../config/db';
 import { env } from '../config/env';
+import { sendError } from '../http/errors';
+
+export function signToken(user: { id: string; role: string }): string {
+  return jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, { expiresIn: '7d' });
+}
+
+export function normaliseEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
 
 export const register = async (req: Request, res: Response) => {
-  const { email, password } = req.body;
-
-  if (!email || !password) {
-    return res.status(400).json({ error: 'Email and password required' });
-  }
+  const email = normaliseEmail(req.body.email);
+  const { password } = req.body;
 
   try {
-    const existing = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    const existing = await pool.query('SELECT id FROM users WHERE lower(email) = $1', [email]);
     if (existing.rows.length > 0) {
-      return res.status(400).json({ error: 'Email already registered' });
+      return sendError(res, 400, 'email_taken', 'Email already registered');
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
+
     const result = await pool.query(
       "INSERT INTO users (email, password, role) VALUES ($1, $2, 'owner') RETURNING id, email, role",
       [email, hashedPassword]
     );
 
     const user = result.rows[0];
-    const token = jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, { expiresIn: '7d' });
-
-    res.status(201).json({ user: { id: user.id, email: user.email, role: user.role }, token });
+    res.status(201).json({ user: { id: user.id, email: user.email, role: user.role }, token: signToken(user) });
   } catch (error) {
-    res.status(500).json({ error: 'Registration failed' });
+    console.error('Registration failed:', error);
+    sendError(res, 500, 'server_error', 'Registration failed');
   }
 };
 
 export const login = async (req: Request, res: Response) => {
-  const { email, password } = req.body;
-
-  if (!email || !password) {
-    return res.status(400).json({ error: 'Email and password required' });
-  }
+  const email = normaliseEmail(req.body.email);
+  const { password } = req.body;
 
   try {
-    const result = await pool.query('SELECT id, email, password, role FROM users WHERE email = $1', [email]);
-    if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
+    const result = await pool.query('SELECT id, email, password, role FROM users WHERE lower(email) = $1', [email]);
     const user = result.rows[0];
-    const valid = await bcrypt.compare(password, user.password);
+
+    const valid = user && user.password ? await bcrypt.compare(password, user.password) : false;
     if (!valid) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return sendError(res, 401, 'invalid_credentials', 'Invalid credentials');
     }
 
-    const token = jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, { expiresIn: '7d' });
-
-    res.json({ user: { id: user.id, email: user.email, role: user.role }, token });
+    res.json({ user: { id: user.id, email: user.email, role: user.role }, token: signToken(user) });
   } catch (error) {
-    res.status(500).json({ error: 'Login failed' });
+    console.error('Login failed:', error);
+    sendError(res, 500, 'server_error', 'Login failed');
   }
 };
 
 export const forgotPassword = async (req: Request, res: Response) => {
-  const { email } = req.body;
-
-  if (!email) {
-    return res.status(400).json({ error: 'Email required' });
-  }
-
   res.json({ message: 'If the email exists, a reset link will be sent' });
 };

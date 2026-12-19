@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { pool } from '../config/db';
 import { env } from '../config/env';
+import { sendError } from '../http/errors';
 
 export interface AuthRequest extends Request {
   userId?: string;
@@ -18,7 +19,7 @@ export interface AuthRequest extends Request {
 export const authMiddleware = (req: AuthRequest, res: Response, next: NextFunction) => {
   const token = req.headers.authorization?.split(' ')[1];
   if (!token) {
-    return res.status(401).json({ error: 'No token provided' });
+    return sendError(res, 401, 'invalid_token', 'No token provided');
   }
 
   try {
@@ -27,7 +28,7 @@ export const authMiddleware = (req: AuthRequest, res: Response, next: NextFuncti
     req.userRole = decoded.role;
     next();
   } catch {
-    return res.status(401).json({ error: 'Invalid token' });
+    return sendError(res, 401, 'invalid_token', 'Invalid token');
   }
 };
 
@@ -35,7 +36,7 @@ export const authMiddleware = (req: AuthRequest, res: Response, next: NextFuncti
 export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction) => {
   const token = req.headers.authorization?.split(' ')[1];
   if (!token) {
-    return res.status(401).json({ error: 'No token provided' });
+    return sendError(res, 401, 'invalid_token', 'No token provided');
   }
 
   try {
@@ -48,7 +49,7 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
     );
 
     if (userResult.rows.length === 0) {
-      return res.status(401).json({ error: 'User not found' });
+      return sendError(res, 401, 'invalid_token', 'Invalid token');
     }
 
     // Check if user owns a store
@@ -69,14 +70,14 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
     next();
   } catch (error) {
     console.error('Auth error:', error);
-    return res.status(401).json({ error: 'Invalid token' });
+    return sendError(res, 401, 'invalid_token', 'Invalid token');
   }
 };
 
 // Require admin role
 export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction) => {
   if (!req.user || req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Admin access required' });
+    return sendError(res, 403, 'forbidden', 'Admin access required');
   }
   next();
 };
@@ -84,7 +85,7 @@ export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction
 // Require store owner (either owns a store or is admin)
 export const requireStoreOwner = async (req: AuthRequest, res: Response, next: NextFunction) => {
   if (!req.user) {
-    return res.status(401).json({ error: 'Not authenticated' });
+    return sendError(res, 401, 'invalid_token', 'Not authenticated');
   }
 
   // Admins can manage any store
@@ -126,7 +127,7 @@ export const requireStoreOwner = async (req: AuthRequest, res: Response, next: N
     return next();
   }
 
-  return res.status(403).json({ error: 'Store owner access required' });
+  return sendError(res, 403, 'forbidden', 'Store owner access required');
 };
 
 // Optional auth - doesn't fail if no token, but adds user if present

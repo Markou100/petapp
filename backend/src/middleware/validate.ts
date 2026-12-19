@@ -71,7 +71,7 @@ export const validate = (rules: ValidationRule[]) => {
     }
 
     if (errors.length > 0) {
-      return res.status(400).json({ error: errors[0], errors });
+      return res.status(400).json({ error: errors[0], code: 'validation_failed', errors });
     }
 
     next();
@@ -83,7 +83,7 @@ export const validateParam = (param: string, type: 'uuid') => {
     const value = req.params[param];
 
     if (type === 'uuid' && !UUID_REGEX.test(value)) {
-      return res.status(400).json({ error: `${param} must be a valid UUID` });
+      return res.status(400).json({ error: `${param} must be a valid UUID`, code: 'validation_failed' });
     }
 
     next();

@@ -5,6 +5,7 @@ export interface Env {
   databaseUrl: string;
   jwtSecret: string;
   corsOrigins: string[];
+  trustProxy: number;
   redisUrl?: string;
 }
 
@@ -29,6 +30,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     problems.push('PORT must be a number between 1 and 65535');
   }
 
+  const trustProxy = source.TRUST_PROXY ? Number(source.TRUST_PROXY) : 0;
+  if (!Number.isInteger(trustProxy) || trustProxy < 0) {
+    problems.push('TRUST_PROXY must be the number of proxies in front of the server (0 or more)');
+  }
+
   if (problems.length > 0) {
     throw new Error(`Invalid configuration:\n- ${problems.join('\n- ')}`);
   }
@@ -38,7 +44,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  return { port, databaseUrl, jwtSecret, corsOrigins, redisUrl: source.REDIS_URL || undefined };
+  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, redisUrl: source.REDIS_URL || undefined };
 }
 
 export const env = loadEnv();
