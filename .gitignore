@@ -46,3 +46,6 @@ mobile/android/app/release/
 web-vet/dist/
 mobile/.flutter-plugins-dependencies
 mobile/android/*.iml
+
+# Test database
+backend/.tmp/
