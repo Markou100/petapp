@@ -1,8 +1,6 @@
-import 'dotenv/config';
+import { env } from './config/env';
 import { createApp } from './app';
 import { initializeRedis } from './config/redis';
-
-const PORT = process.env.PORT || 3000;
 
 let server: ReturnType<ReturnType<typeof createApp>['listen']> | undefined;
 
@@ -11,8 +9,8 @@ async function start() {
     // Redis is optional; the server continues without it
     await initializeRedis();
 
-    server = createApp().listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
+    server = createApp().listen(env.port, () => {
+      console.log(`Server running on port ${env.port}`);
     });
   } catch (error) {
     console.error('Failed to start server:', error);

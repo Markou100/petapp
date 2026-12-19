@@ -19,7 +19,8 @@ services:
     environment:
       PORT: 3000
       DATABASE_URL: postgresql://petapp:petapp@db:5432/petapp
-      JWT_SECRET: your-super-secret-jwt-key-change-in-production
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to at least 32 random characters}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
     depends_on:
       - db
     volumes:

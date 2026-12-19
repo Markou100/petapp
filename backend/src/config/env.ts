@@ -1,0 +1,44 @@
+import 'dotenv/config';
+
+export interface Env {
+  port: number;
+  databaseUrl: string;
+  jwtSecret: string;
+  corsOrigins: string[];
+  redisUrl?: string;
+}
+
+// Reads the server's settings and checks them. Throws one error listing every problem.
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const problems: string[] = [];
+
+  const databaseUrl = source.DATABASE_URL || '';
+  if (!databaseUrl) problems.push('DATABASE_URL is not set');
+
+  const jwtSecret = source.JWT_SECRET || '';
+  if (!jwtSecret) {
+    problems.push('JWT_SECRET is not set');
+  } else if (jwtSecret.length < 32) {
+    problems.push('JWT_SECRET must be at least 32 characters');
+  } else if (jwtSecret.includes('change-in-production')) {
+    problems.push('JWT_SECRET is still the example value');
+  }
+
+  const port = source.PORT ? Number(source.PORT) : 3000;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    problems.push('PORT must be a number between 1 and 65535');
+  }
+
+  if (problems.length > 0) {
+    throw new Error(`Invalid configuration:\n- ${problems.join('\n- ')}`);
+  }
+
+  const corsOrigins = (source.CORS_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  return { port, databaseUrl, jwtSecret, corsOrigins, redisUrl: source.REDIS_URL || undefined };
+}
+
+export const env = loadEnv();

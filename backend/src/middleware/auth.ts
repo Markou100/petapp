@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { pool } from '../config/db';
+import { env } from '../config/env';
 
 export interface AuthRequest extends Request {
   userId?: string;
@@ -21,7 +22,7 @@ export const authMiddleware = (req: AuthRequest, res: Response, next: NextFuncti
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { userId: string; role: string };
+    const decoded = jwt.verify(token, env.jwtSecret) as { userId: string; role: string };
     req.userId = decoded.userId;
     req.userRole = decoded.role;
     next();
@@ -38,7 +39,7 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { userId: string; role: string };
+    const decoded = jwt.verify(token, env.jwtSecret) as { userId: string; role: string };
 
     // Get user details
     const userResult = await pool.query(
@@ -136,7 +137,7 @@ export const optionalAuth = async (req: AuthRequest, res: Response, next: NextFu
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { userId: string; role: string };
+    const decoded = jwt.verify(token, env.jwtSecret) as { userId: string; role: string };
     req.userId = decoded.userId;
     req.userRole = decoded.role;
     req.user = {

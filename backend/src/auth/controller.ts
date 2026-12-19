@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool } from '../config/db';
+import { env } from '../config/env';
 
 export const register = async (req: Request, res: Response) => {
   const { email, password } = req.body;
@@ -23,7 +24,7 @@ export const register = async (req: Request, res: Response) => {
     );
 
     const user = result.rows[0];
-    const token = jwt.sign({ userId: user.id, role: user.role }, process.env.JWT_SECRET!, { expiresIn: '7d' });
+    const token = jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, { expiresIn: '7d' });
 
     res.status(201).json({ user: { id: user.id, email: user.email, role: user.role }, token });
   } catch (error) {
@@ -50,7 +51,7 @@ export const login = async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const token = jwt.sign({ userId: user.id, role: user.role }, process.env.JWT_SECRET!, { expiresIn: '7d' });
+    const token = jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, { expiresIn: '7d' });
 
     res.json({ user: { id: user.id, email: user.email, role: user.role }, token });
   } catch (error) {

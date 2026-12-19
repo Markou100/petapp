@@ -1,9 +1,10 @@
 import Redis from 'ioredis';
+import { env } from './env';
 
 let redis: Redis | null = null;
 
 export async function initializeRedis(): Promise<void> {
-  const redisUrl = process.env.REDIS_URL;
+  const redisUrl = env.redisUrl;
 
   if (!redisUrl) {
     console.log('Redis URL not configured, rate limiting disabled');

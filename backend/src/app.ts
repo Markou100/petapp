@@ -9,12 +9,13 @@ import reminderRoutes from './reminders/routes';
 import storeRoutes from './stores/routes';
 import notificationRoutes from './notifications/routes';
 import { apiRateLimit } from './middleware/rateLimit';
+import { env } from './config/env';
 
 export function createApp(): express.Express {
   const app = express();
 
   app.use(cors({
-    origin: '*',
+    origin: env.corsOrigins,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   }));
