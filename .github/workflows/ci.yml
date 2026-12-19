@@ -68,5 +68,6 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - run: flutter gen-l10n
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test

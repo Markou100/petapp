@@ -1,0 +1,50 @@
+{
+  "@@locale": "en",
+  "appTitle": "PetApp",
+  "loginWelcome": "Welcome back",
+  "loginSubtitle": "Sign in to continue to PetApp",
+  "email": "Email",
+  "password": "Password",
+  "fieldRequired": "Required",
+  "forgotPassword": "Forgot password?",
+  "signIn": "Sign in",
+  "orContinueWith": "or continue with",
+  "noAccountPrompt": "Don't have an account? ",
+  "signUp": "Sign up",
+  "signedInAs": "Signed in as {email}",
+  "@signedInAs": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "googleSignInFailed": "Google sign-in failed: {error}",
+  "@googleSignInFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "appleSignInUnavailable": "Apple sign-in is not available yet",
+  "createAccount": "Create account",
+  "confirmPassword": "Confirm password",
+  "passwordMinLength": "At least 6 characters",
+  "passwordsDoNotMatch": "Passwords do not match",
+  "register": "Register",
+  "resetPassword": "Reset password",
+  "resetLinkSent": "If the email exists, a reset link will be sent.",
+  "resetPrompt": "Enter your email to receive a password reset link.",
+  "sendResetLink": "Send reset link",
+  "settings": "Settings",
+  "biometricUnlock": "Biometric unlock",
+  "biometricUnlockHint": "Use Face ID or Touch ID to unlock the app",
+  "biometricUnavailable": "Not available on this device",
+  "language": "Language",
+  "languageGreek": "Ελληνικά",
+  "languageEnglish": "English",
+  "navHome": "Home",
+  "navMap": "Map",
+  "navProfile": "Profile"
+}

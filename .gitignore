@@ -49,3 +49,6 @@ mobile/android/*.iml
 
 # Test database
 backend/.tmp/
+
+# Generated localisation classes
+mobile/lib/l10n/app_localizations*.dart

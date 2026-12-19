@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:petapp/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'auth_provider.dart';
 
@@ -40,8 +41,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Account')),
+      appBar: AppBar(title: Text(l10n.createAccount)),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Form(
@@ -51,23 +53,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
             children: [
               TextFormField(
                 controller: _emailController,
-                decoration: const InputDecoration(labelText: 'Email'),
+                decoration: InputDecoration(labelText: l10n.email),
                 keyboardType: TextInputType.emailAddress,
-                validator: (v) => v!.isEmpty ? 'Required' : null,
+                validator: (v) => v!.isEmpty ? l10n.fieldRequired : null,
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _passwordController,
-                decoration: const InputDecoration(labelText: 'Password'),
+                decoration: InputDecoration(labelText: l10n.password),
                 obscureText: true,
-                validator: (v) => v!.length < 6 ? 'Min 6 characters' : null,
+                validator: (v) => v!.length < 6 ? l10n.passwordMinLength : null,
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _confirmController,
-                decoration: const InputDecoration(labelText: 'Confirm Password'),
+                decoration: InputDecoration(labelText: l10n.confirmPassword),
                 obscureText: true,
-                validator: (v) => v != _passwordController.text ? 'Passwords do not match' : null,
+                validator: (v) => v != _passwordController.text ? l10n.passwordsDoNotMatch : null,
               ),
               if (_error != null) ...[
                 const SizedBox(height: 16),
@@ -82,7 +84,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Register'),
+                    : Text(l10n.register),
               ),
             ],
           ),

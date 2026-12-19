@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:petapp/l10n/app_localizations.dart';
+import '../../core/locale_provider.dart';
 import '../../core/biometric_service.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -40,27 +43,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(l10n.settings)),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               children: [
                 if (_biometricAvailable)
                   SwitchListTile(
-                    title: const Text('Biometric Unlock'),
-                    subtitle: const Text('Use Face ID or Touch ID to unlock the app'),
+                    title: Text(l10n.biometricUnlock),
+                    subtitle: Text(l10n.biometricUnlockHint),
                     value: _biometricEnabled,
                     onChanged: _toggleBiometric,
                   ),
                 if (!_biometricAvailable)
-                  const ListTile(
-                    title: Text('Biometric Unlock'),
-                    subtitle: Text('Not available on this device'),
+                  ListTile(
+                    title: Text(l10n.biometricUnlock),
+                    subtitle: Text(l10n.biometricUnavailable),
                     enabled: false,
                   ),
+                const Divider(),
+                const LanguageSelector(),
               ],
             ),
+    );
+  }
+}
+
+/// The rows that let the owner choose Greek or English.
+class LanguageSelector extends StatelessWidget {
+  const LanguageSelector({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final localeProvider = context.watch<LocaleProvider>();
+    final current = localeProvider.locale.languageCode;
+
+    Widget option(String code, String label) => ListTile(
+          title: Text(label),
+          trailing: current == code ? const Icon(Icons.check) : null,
+          onTap: () => localeProvider.setLocale(Locale(code)),
+        );
+
+    return Column(
+      children: [
+        ListTile(
+          title: Text(l10n.language, style: Theme.of(context).textTheme.titleSmall),
+        ),
+        option('el', l10n.languageGreek),
+        option('en', l10n.languageEnglish),
+      ],
     );
   }
 }

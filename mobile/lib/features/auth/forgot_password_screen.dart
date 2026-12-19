@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:petapp/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'auth_provider.dart';
 
@@ -29,22 +30,23 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Reset Password')),
+      appBar: AppBar(title: Text(l10n.resetPassword)),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: _sent
-            ? const Center(
-                child: Text('If the email exists, a reset link will be sent.'),
+            ? Center(
+                child: Text(l10n.resetLinkSent),
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Enter your email to receive a password reset link.'),
+                  Text(l10n.resetPrompt),
                   const SizedBox(height: 24),
                   TextField(
                     controller: _emailController,
-                    decoration: const InputDecoration(labelText: 'Email'),
+                    decoration: InputDecoration(labelText: l10n.email),
                     keyboardType: TextInputType.emailAddress,
                   ),
                   const SizedBox(height: 24),
@@ -56,7 +58,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             width: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Send Reset Link'),
+                        : Text(l10n.sendResetLink),
                   ),
                 ],
               ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:petapp/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'dart:io' show Platform;
@@ -42,14 +43,15 @@ class _LoginScreenState extends State<LoginScreen> {
         // For now, show success message
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Signed in as ${account.email}')),
+            SnackBar(content: Text(AppLocalizations.of(context).signedInAs(account.email))),
           );
           // TODO: Call backend to authenticate with Google token
           // await context.read<AuthProvider>().loginWithGoogle(auth.idToken);
         }
       }
     } catch (e) {
-      setState(() => _error = 'Google sign-in failed: ${e.toString()}');
+      final message = AppLocalizations.of(context).googleSignInFailed(e.toString());
+      setState(() => _error = message);
     } finally {
       setState(() => _isSocialLoading = false);
     }
@@ -64,12 +66,12 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       // Apple Sign In is only available on iOS/macOS
       if (!Platform.isIOS && !Platform.isMacOS) {
-        throw Exception('Apple Sign In is only available on Apple devices');
+        throw Exception(AppLocalizations.of(context).appleSignInUnavailable);
       }
 
       // In a real app, you'd use sign_in_with_apple package
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Apple Sign In - Configure in Xcode')),
+        SnackBar(content: Text(AppLocalizations.of(context).appleSignInUnavailable)),
       );
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
@@ -100,6 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: SafeArea(
@@ -123,14 +126,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'Welcome Back',
+                  l10n.loginWelcome,
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Sign in to continue to PetApp',
+                  l10n.loginSubtitle,
                   style: TextStyle(color: Colors.grey[600]),
                 ),
                 const SizedBox(height: 32),
@@ -138,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextFormField(
                   controller: _emailController,
                   decoration: InputDecoration(
-                    labelText: 'Email',
+                    labelText: l10n.email,
                     prefixIcon: const Icon(Icons.email_outlined),
                     filled: true,
                     fillColor: Colors.white,
@@ -148,14 +151,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   keyboardType: TextInputType.emailAddress,
-                  validator: (v) => v!.isEmpty ? 'Required' : null,
+                  validator: (v) => v!.isEmpty ? l10n.fieldRequired : null,
                 ),
                 const SizedBox(height: 16),
                 // Password field
                 TextFormField(
                   controller: _passwordController,
                   decoration: InputDecoration(
-                    labelText: 'Password',
+                    labelText: l10n.password,
                     prefixIcon: const Icon(Icons.lock_outlined),
                     filled: true,
                     fillColor: Colors.white,
@@ -165,7 +168,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   obscureText: true,
-                  validator: (v) => v!.isEmpty ? 'Required' : null,
+                  validator: (v) => v!.isEmpty ? l10n.fieldRequired : null,
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),
@@ -197,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       context,
                       MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
                     ),
-                    child: const Text('Forgot Password?'),
+                    child: Text(l10n.forgotPassword),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -220,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Sign In', style: TextStyle(fontSize: 16)),
+                      : Text(l10n.signIn, style: const TextStyle(fontSize: 16)),
                 ),
                 const SizedBox(height: 24),
                 // Divider
@@ -230,7 +233,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Text(
-                        'or continue with',
+                        l10n.orContinueWith,
                         style: TextStyle(color: Colors.grey[600], fontSize: 13),
                       ),
                     ),
@@ -266,7 +269,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      "Don't have an account? ",
+                      l10n.noAccountPrompt,
                       style: TextStyle(color: Colors.grey[600]),
                     ),
                     TextButton(
@@ -274,9 +277,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         context,
                         MaterialPageRoute(builder: (_) => const RegisterScreen()),
                       ),
-                      child: const Text(
-                        'Sign Up',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                      child: Text(
+                        l10n.signUp,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
