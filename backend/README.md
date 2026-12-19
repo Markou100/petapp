@@ -31,11 +31,11 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='at least 12 characters' npm run crea
 
 Password reset sends a 6-digit code by email. Set `SMTP_URL` (for example `smtps://user:password@smtp.example.com:465`) and `MAIL_FROM` (for example `PetApp <no-reply@example.gr>`). Any SMTP provider works.
 
-Without `SMTP_URL`, outside production, the server prints the email to its log instead of sending it. In production the server refuses to start without both settings.
+Only a development server (`NODE_ENV=development`, the default when unset and what `docker-compose.yml` uses) prints the email to its log when `SMTP_URL` is missing. The container image runs as production: it refuses to start without both settings, and codes never reach a log.
 
 ## Google and Apple sign-in
 
-The apps send the server a sign-in token from Google or Apple, and the server checks it. Set `GOOGLE_CLIENT_IDS` to the OAuth client IDs of the Android and iOS apps (comma-separated), and `APPLE_CLIENT_IDS` to the iOS app's bundle identifier. While a list is empty, that sign-in method answers "not configured".
+The apps send the server a sign-in token from Google or Apple, and the server checks it. Set `GOOGLE_CLIENT_IDS` to the "web" OAuth client ID and the iOS client ID (comma-separated; Android tokens are issued for the web one), and `APPLE_CLIENT_IDS` to the iOS app's bundle identifier. `mobile/README.md` has the full setup. While a list is empty, that sign-in method answers "not configured".
 
 ## Sign-in limits
 

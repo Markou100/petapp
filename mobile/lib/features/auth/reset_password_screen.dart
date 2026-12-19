@@ -11,7 +11,10 @@ import 'register_screen.dart' show minPasswordLength;
 class ResetPasswordScreen extends StatefulWidget {
   final String email;
 
-  const ResetPasswordScreen({super.key, required this.email});
+  /// The id the server gave for this reset request.
+  final String resetId;
+
+  const ResetPasswordScreen({super.key, required this.email, required this.resetId});
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -38,7 +41,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     });
 
     try {
-      await auth.resetPassword(widget.email, _codeController.text.trim(), _passwordController.text);
+      await auth.resetPassword(widget.resetId, _codeController.text.trim(), _passwordController.text);
       // Signed in now; leave the sign-in screens behind.
       if (mounted) navigator.popUntil((route) => route.isFirst);
     } catch (e) {

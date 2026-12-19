@@ -15,3 +15,7 @@ final String serverBaseUrl = serverBaseUrlOf(apiBaseUrl);
 
 /// Where the privacy terms can be read. Set with `--dart-define=PRIVACY_URL=...`.
 const String privacyUrl = String.fromEnvironment('PRIVACY_URL', defaultValue: 'https://petapp.example/privacy');
+
+/// The "web" OAuth client ID from the Google Cloud console. Android only returns a
+/// sign-in token when this is set. Pass with `--dart-define=GOOGLE_SERVER_CLIENT_ID=...`.
+const String googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');

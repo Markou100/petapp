@@ -150,6 +150,15 @@ void main() {
     );
   });
 
+  test('a chosen Google account without a token is reported as not set up, not as a cancel', () {
+    expect(requireIdToken('abc'), 'abc');
+    expect(
+      () => requireIdToken(null),
+      throwsA(isA<ApiException>().having((e) => e.code, 'code', 'provider_not_configured')),
+    );
+    expect(() => requireIdToken(''), throwsA(isA<ApiException>()));
+  });
+
   Widget loginApp(AuthProvider auth) => ChangeNotifierProvider.value(
         value: auth,
         child: MaterialApp(

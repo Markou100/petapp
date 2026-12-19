@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:petapp/l10n/app_localizations.dart';
-import 'package:provider/provider.dart';
-
-import '../../core/biometric_service.dart';
-import 'auth_provider.dart';
 
 /// Shown in front of the app until the owner unlocks it with a fingerprint or face.
 class BiometricScreen extends StatefulWidget {
+  final Future<bool> Function(String reason) authenticate;
   final VoidCallback onSuccess;
 
-  const BiometricScreen({super.key, required this.onSuccess});
+  /// The way past a lock the owner cannot open; getting back in then needs the password.
+  final Future<void> Function() onSignOut;
+
+  const BiometricScreen({
+    super.key,
+    required this.authenticate,
+    required this.onSuccess,
+    required this.onSignOut,
+  });
 
   @override
   State<BiometricScreen> createState() => _BiometricScreenState();
@@ -25,21 +30,14 @@ class _BiometricScreenState extends State<BiometricScreen> {
   }
 
   Future<void> _authenticate() async {
-    if (_isAuthenticating) return;
+    if (_isAuthenticating || !mounted) return;
     final reason = AppLocalizations.of(context).unlockTitle;
     setState(() => _isAuthenticating = true);
 
-    final success = await BiometricService.authenticate(reason: reason);
+    final success = await widget.authenticate(reason);
     if (!mounted) return;
     setState(() => _isAuthenticating = false);
     if (success) widget.onSuccess();
-  }
-
-  Future<void> _signOut() async {
-    // Signing out is the way past a lock the owner cannot open; it needs the password to get back in.
-    final auth = context.read<AuthProvider>();
-    await auth.logout();
-    widget.onSuccess();
   }
 
   @override
@@ -68,7 +66,7 @@ class _BiometricScreenState extends State<BiometricScreen> {
                     label: Text(l10n.unlock),
                   ),
                   const SizedBox(height: 12),
-                  TextButton(onPressed: _signOut, child: Text(l10n.signOut)),
+                  TextButton(onPressed: widget.onSignOut, child: Text(l10n.signOut)),
                 ],
               ],
             ),

@@ -53,19 +53,20 @@ void main() {
     expect(await ApiClient.getToken(), 'new-token');
   });
 
-  test('requestPasswordReset posts the email', () async {
+  test('requestPasswordReset posts the email and returns the id of the request', () async {
     late http.Request seen;
     ApiClient.httpClient = MockClient((request) async {
       seen = request;
-      return http.Response('{"message":"ok"}', 200);
+      return http.Response('{"message":"ok","reset_id":"11111111-2222-4333-8444-555555555555"}', 200);
     });
     final auth = await _provider();
-    await auth.requestPasswordReset('maria@example.com');
+    final resetId = await auth.requestPasswordReset('maria@example.com');
     expect(seen.url.path, endsWith('/auth/forgot-password'));
     expect(jsonDecode(seen.body), {'email': 'maria@example.com'});
+    expect(resetId, '11111111-2222-4333-8444-555555555555');
   });
 
-  test('resetPassword stores the returned token and signs in', () async {
+  test('resetPassword sends the request id with the code, stores the token and signs in', () async {
     late Map<String, dynamic> sent;
     ApiClient.httpClient = MockClient((request) async {
       sent = jsonDecode(request.body) as Map<String, dynamic>;
@@ -73,8 +74,12 @@ void main() {
       return http.Response(_session, 200);
     });
     final auth = await _provider();
-    await auth.resetPassword('maria@example.com', '482913', 'brand-new-password');
-    expect(sent, {'email': 'maria@example.com', 'code': '482913', 'password': 'brand-new-password'});
+    await auth.resetPassword('11111111-2222-4333-8444-555555555555', '482913', 'brand-new-password');
+    expect(sent, {
+      'reset_id': '11111111-2222-4333-8444-555555555555',
+      'code': '482913',
+      'password': 'brand-new-password',
+    });
     expect(auth.isAuthenticated, isTrue);
     expect(await ApiClient.getToken(), 'new-token');
   });

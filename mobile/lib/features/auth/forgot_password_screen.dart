@@ -31,11 +31,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
 
     try {
-      await auth.requestPasswordReset(email);
+      final resetId = await auth.requestPasswordReset(email);
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => ResetPasswordScreen(email: email)),
+        MaterialPageRoute(builder: (_) => ResetPasswordScreen(email: email, resetId: resetId)),
       );
     } catch (e) {
       if (mounted) setState(() => _error = errorText(l10n, e));

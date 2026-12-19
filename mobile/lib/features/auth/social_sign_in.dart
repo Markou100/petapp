@@ -2,6 +2,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../core/api_client.dart';
+import '../../core/config.dart';
 import 'auth_provider.dart';
 
 enum SocialProvider { google, apple }
@@ -14,14 +15,17 @@ abstract class IdentityTokenSource {
 
 /// The real thing, backed by the phone's Google and Apple sign-in.
 class PluginIdentityTokenSource implements IdentityTokenSource {
-  final GoogleSignIn _google = GoogleSignIn(scopes: ['email']);
+  final GoogleSignIn _google = GoogleSignIn(
+    scopes: ['email'],
+    serverClientId: googleServerClientId.isEmpty ? null : googleServerClientId,
+  );
 
   @override
   Future<String?> googleIdToken() async {
     final account = await _google.signIn();
     if (account == null) return null;
     final authentication = await account.authentication;
-    return authentication.idToken;
+    return requireIdToken(authentication.idToken);
   }
 
   @override
@@ -30,12 +34,21 @@ class PluginIdentityTokenSource implements IdentityTokenSource {
       final credential = await SignInWithApple.getAppleIDCredential(
         scopes: [AppleIDAuthorizationScopes.email],
       );
-      return credential.identityToken;
+      return requireIdToken(credential.identityToken);
     } on SignInWithAppleAuthorizationException catch (e) {
       if (e.code == AuthorizationErrorCode.canceled) return null;
       rethrow;
     }
   }
+}
+
+/// The owner chose an account but the phone got no token: the app's Google or
+/// Apple setup is incomplete. That is reported, never treated as a cancel.
+String requireIdToken(String? token) {
+  if (token == null || token.isEmpty) {
+    throw const ApiException(503, 'No sign-in token received', code: 'provider_not_configured');
+  }
+  return token;
 }
 
 /// Signs in with Google or Apple. Returns false when the owner cancelled or

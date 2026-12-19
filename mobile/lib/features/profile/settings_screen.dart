@@ -34,10 +34,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _toggleBiometric(bool value) async {
-    if (value) {
-      final authenticated = await BiometricService.authenticate();
-      if (!authenticated) return;
-    }
+    // Turning the lock on or off both need the owner's fingerprint or face,
+    // so someone holding an unlocked phone cannot quietly switch it off.
+    final authenticated = await BiometricService.authenticate();
+    if (!authenticated) return;
     await BiometricService.setEnabled(value);
     setState(() => _biometricEnabled = value);
   }

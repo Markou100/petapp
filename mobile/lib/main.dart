@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'features/auth/auth_provider.dart';
 import 'features/auth/login_screen.dart';
-import 'features/auth/biometric_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'core/biometric_service.dart';
+import 'core/lock_gate.dart';
 import 'core/notification_service.dart';
 import 'core/locale_provider.dart';
 import 'package:petapp/l10n/app_localizations.dart';
@@ -39,6 +39,18 @@ class MyApp extends StatelessWidget {
             colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
             useMaterial3: true,
           ),
+          // The lock sits above the navigator so it covers every screen, not only the first.
+          builder: (context, child) {
+            final auth = context.watch<AuthProvider>();
+            return LockGate(
+              signedIn: auth.isLoading ? null : auth.isAuthenticated,
+              isEnabled: BiometricService.isEnabled,
+              isAvailable: BiometricService.isAvailable,
+              authenticate: (reason) => BiometricService.authenticate(reason: reason),
+              onSignOut: auth.logout,
+              child: child!,
+            );
+          },
           home: const AuthWrapper(),
         ),
       ),
@@ -46,68 +58,14 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class AuthWrapper extends StatefulWidget {
+class AuthWrapper extends StatelessWidget {
   const AuthWrapper({super.key});
-
-  @override
-  State<AuthWrapper> createState() => _AuthWrapperState();
-}
-
-class _AuthWrapperState extends State<AuthWrapper> with WidgetsBindingObserver {
-  bool _locked = false;
-  bool _checkingBiometric = true;
-  DateTime? _backgroundedAt;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _decideLock(backgroundedAt: null);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
-      _backgroundedAt = DateTime.now();
-    } else if (state == AppLifecycleState.resumed && _backgroundedAt != null) {
-      final since = _backgroundedAt;
-      _backgroundedAt = null;
-      if (!_locked) _decideLock(backgroundedAt: since);
-    }
-  }
-
-  Future<void> _decideLock({required DateTime? backgroundedAt}) async {
-    var enabled = false;
-    var available = false;
-    try {
-      enabled = await BiometricService.isEnabled();
-      available = enabled && await BiometricService.isAvailable();
-    } catch (_) {
-      // If the phone cannot tell us, do not lock the owner out.
-    }
-    if (!mounted) return;
-    setState(() {
-      _locked = _locked ||
-          shouldLock(enabled: enabled, available: available, backgroundedAt: backgroundedAt, now: DateTime.now());
-      _checkingBiometric = false;
-    });
-  }
-
-  void _onBiometricSuccess() {
-    setState(() => _locked = false);
-  }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<AuthProvider>(
       builder: (context, auth, _) {
-        if (auth.isLoading || _checkingBiometric) {
+        if (auth.isLoading) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
@@ -115,10 +73,6 @@ class _AuthWrapperState extends State<AuthWrapper> with WidgetsBindingObserver {
 
         if (!auth.isAuthenticated) {
           return const LoginScreen();
-        }
-
-        if (_locked) {
-          return BiometricScreen(onSuccess: _onBiometricSuccess);
         }
 
         return const DashboardScreen();

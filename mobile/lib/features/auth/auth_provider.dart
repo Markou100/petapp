@@ -94,13 +94,16 @@ class AuthProvider extends ChangeNotifier {
     await refreshUser();
   }
 
-  Future<void> requestPasswordReset(String email) async {
-    await ApiClient.post('/auth/forgot-password', {'email': email});
+  /// Asks for a reset code by email. Returns the id of this request, which the
+  /// code must be sent back with.
+  Future<String> requestPasswordReset(String email) async {
+    final response = await ApiClient.post('/auth/forgot-password', {'email': email});
+    return response['reset_id'] as String;
   }
 
-  Future<void> resetPassword(String email, String code, String password) async {
+  Future<void> resetPassword(String resetId, String code, String password) async {
     final response = await ApiClient.post('/auth/reset-password', {
-      'email': email,
+      'reset_id': resetId,
       'code': code,
       'password': password,
     });

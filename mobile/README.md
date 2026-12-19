@@ -34,9 +34,10 @@ The buttons are in the app, but each needs a one-time setup by whoever owns the 
 
 **Google**
 
-1. In the Google Cloud console, create OAuth client IDs for the Android app (package name and signing certificate) and for the iOS app (bundle identifier).
-2. iOS: add the reversed client ID as a URL scheme in `ios/Runner/Info.plist`, as the `google_sign_in` package describes.
-3. Server: put every client ID in `GOOGLE_CLIENT_IDS`, comma-separated.
+1. In the Google Cloud console, create three OAuth client IDs in one project: a "Web application" one, an Android one (package name and signing certificate), and an iOS one (bundle identifier).
+2. Android: build the app with `--dart-define=GOOGLE_SERVER_CLIENT_ID=<the web client ID>`. Without it Android returns no sign-in token and the button reports "not available yet".
+3. iOS: add the reversed iOS client ID as a URL scheme in `ios/Runner/Info.plist`, as the `google_sign_in` package describes.
+4. Server: set `GOOGLE_CLIENT_IDS` to the web client ID and the iOS client ID, comma-separated. Tokens from Android are issued for the web client ID.
 
 **Apple**
 
