@@ -1,4 +1,11 @@
-const API_URL = 'http://localhost:3000/api';
+function resolveApiUrl(): string {
+  const configured = import.meta.env.VITE_API_URL;
+  if (configured) return configured.replace(/\/+$/, '');
+  if (import.meta.env.DEV) return 'http://localhost:3000/api';
+  throw new Error('VITE_API_URL is not set');
+}
+
+const API_URL = resolveApiUrl();
 
 export const getToken = () => localStorage.getItem('token');
 export const setToken = (token: string) => localStorage.setItem('token', token);
@@ -45,6 +52,7 @@ export const api = {
       address: string;
       city: string;
       postal_code: string;
+      status: string;
       owner_name: string;
       owner_email: string;
       created_at: string;
