@@ -142,7 +142,17 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
     });
   }
 
-  void _open(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  /// Opens a screen about this pet and, on return, reloads the pet: its current
+  /// weight, photo or sharing may have changed there.
+  Future<void> _open(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    try {
+      final fresh = await ApiClient.get('/pets/${_pet.id}');
+      if (mounted) setState(() => _pet = Pet.fromJson(fresh as Map<String, dynamic>));
+    } catch (_) {
+      // Keep what is shown; the next action will report a real problem.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

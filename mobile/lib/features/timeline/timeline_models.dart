@@ -17,11 +17,15 @@ DateTime? parseDay(dynamic value) {
 String dayText(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
+/// A weight typed by a person: digits with a dot or a comma, between 0.01 and 500
+/// once rounded to the two decimals the server stores. Anything else is null.
 double? parseWeight(String? text) {
   final trimmed = text?.trim() ?? '';
-  if (trimmed.isEmpty) return null;
+  if (!RegExp(r'^\d+([.,]\d+)?$').hasMatch(trimmed)) return null;
   final value = double.tryParse(trimmed.replaceAll(',', '.'));
-  return value != null && value > 0 && value <= 500 ? value : null;
+  if (value == null) return null;
+  final rounded = (value * 100).round() / 100;
+  return rounded >= 0.01 && rounded <= 500 ? rounded : null;
 }
 
 class TimelineFile {

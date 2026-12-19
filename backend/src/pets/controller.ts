@@ -1,8 +1,10 @@
 import { Response } from 'express';
+import { PoolClient } from 'pg';
 import { pool } from '../config/db';
 import { sendError } from '../http/errors';
 import { AccessError, PetRequest, sendAccessError, withPetLocked } from './access';
-import { FileError, forgetFiles, PHOTO, prepareFile, recordFile, removeStoredFiles, sendFileError } from '../files/storage';
+import { FileError, forgetFiles, PHOTO, prepareFile, readWeight, recordFile, removeStoredFiles, sendFileError } from '../files/storage';
+import { refreshCurrentWeight } from '../timeline/controller';
 import { isRealDate } from '../middleware/validate';
 import { todayInAthens } from '../http/dates';
 
@@ -37,9 +39,9 @@ function readFields(body: any): { error: string } | { values: Record<string, unk
       else if (value === false || value === 'false') value = false;
       else return { error: 'neutered must be true or false' };
     } else if (field === 'weight_kg') {
-      const n = Number(value);
-      if (typeof value === 'object' || Number.isNaN(n) || n <= 0 || n > 500) return { error: 'weight_kg must be between 0 and 500' };
-      value = n;
+      const weight = readWeight(value);
+      if (weight === null) return { error: 'weight_kg must be a number from 0.01 to 500' };
+      value = weight;
     } else if (typeof value !== 'string') {
       return { error: `${field} must be text` };
     } else if (field === 'species' && !SPECIES.includes(value)) {
@@ -69,12 +71,32 @@ function isDuplicateMicrochip(error: any): boolean {
   return error?.code === '23505' && String(error.constraint).includes('microchip');
 }
 
+// A weight given on the profile is a measurement taken today. It goes on the timeline,
+// and the pet's current weight then follows the timeline like any other measurement.
+// It is recorded only when it differs from the current weight, so a form that sends
+// back the number it was shown cannot bury a newer measurement.
+async function recordProfileWeight(client: PoolClient, petId: string, userId: string, weight: number | null) {
+  if (weight === null) return;
+  const current = await client.query('SELECT weight_kg FROM pets WHERE id = $1', [petId]);
+  const stored = current.rows[0].weight_kg;
+  if (stored !== null && Number(stored) === weight) return;
+  await client.query(
+    `INSERT INTO timeline_entries (pet_id, created_by, type, entry_date, weight_kg)
+     VALUES ($1, $2, 'weight', $3, $4)`,
+    [petId, userId, todayInAthens(), weight]
+  );
+  await refreshCurrentWeight(client, petId);
+}
+
 export const createPet = async (req: PetRequest, res: Response) => {
   const read = readFields(req.body);
   if ('error' in read) return sendError(res, 400, 'validation_failed', read.error);
   for (const field of REQUIRED) {
     if (read.values[field] == null) return sendError(res, 400, 'validation_failed', `${field} is required`);
   }
+
+  const weight = (read.values.weight_kg as number | null | undefined) ?? null;
+  delete read.values.weight_kg;
 
   const columns = Object.keys(read.values);
   const client = await pool.connect();
@@ -88,8 +110,10 @@ export const createPet = async (req: PetRequest, res: Response) => {
       created.rows[0].id,
       req.userId,
     ]);
+    await recordProfileWeight(client, created.rows[0].id, req.userId!, weight);
+    const saved = await client.query('SELECT * FROM pets WHERE id = $1', [created.rows[0].id]);
     await client.query('COMMIT');
-    res.status(201).json(presentPet(created.rows[0], { role: 'owner', members_count: 1 }));
+    res.status(201).json(presentPet(saved.rows[0], { role: 'owner', members_count: 1 }));
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     if (isDuplicateMicrochip(error)) {
@@ -125,17 +149,22 @@ export const updatePet = async (req: PetRequest, res: Response) => {
   const read = readFields(req.body);
   if ('error' in read) return sendError(res, 400, 'validation_failed', read.error);
 
+  const hasWeight = 'weight_kg' in read.values;
+  const weight = (read.values.weight_kg as number | null | undefined) ?? null;
+  delete read.values.weight_kg;
+
   const columns = Object.keys(read.values);
   try {
     const row = await withPetLocked(pool, req.petId!, req.userId!, 'edit', async (client) => {
-      const result = columns.length
-        ? await client.query(
-            `UPDATE pets SET ${columns.map((c, i) => `${c} = $${i + 1}`).join(', ')}, updated_at = NOW()
-             WHERE id = $${columns.length + 1} RETURNING *`,
-            [...columns.map((c) => read.values[c]), req.petId]
-          )
-        : await client.query('SELECT * FROM pets WHERE id = $1', [req.petId]);
-      return result.rows[0];
+      if (columns.length) {
+        await client.query(
+          `UPDATE pets SET ${columns.map((c, i) => `${c} = $${i + 1}`).join(', ')}, updated_at = NOW()
+           WHERE id = $${columns.length + 1}`,
+          [...columns.map((c) => read.values[c]), req.petId]
+        );
+      }
+      if (hasWeight) await recordProfileWeight(client, req.petId!, req.userId!, weight);
+      return (await client.query('SELECT * FROM pets WHERE id = $1', [req.petId])).rows[0];
     });
     res.json(presentPet(row, { role: req.petRole }));
   } catch (error) {
@@ -184,7 +213,7 @@ export const setPhoto = async (req: PetRequest, res: Response) => {
         'UPDATE pets SET photo_file_id = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
         [fileId, req.petId]
       );
-      return { row: updated.rows[0], replaced: await forgetFiles(client, [before.rows[0].photo_file_id]) };
+      return { row: updated.rows[0], replaced: await forgetFiles(client, req.petId!, [before.rows[0].photo_file_id]) };
     });
     removeStoredFiles(replaced);
     res.json(presentPet(row, { role: req.petRole }));
@@ -201,7 +230,7 @@ export const removePhoto = async (req: PetRequest, res: Response) => {
     const removed = await withPetLocked(pool, req.petId!, req.userId!, 'edit', async (client) => {
       const before = await client.query('SELECT photo_file_id FROM pets WHERE id = $1', [req.petId]);
       await client.query('UPDATE pets SET photo_file_id = NULL, updated_at = NOW() WHERE id = $1', [req.petId]);
-      return forgetFiles(client, [before.rows[0].photo_file_id]);
+      return forgetFiles(client, req.petId!, [before.rows[0].photo_file_id]);
     });
     removeStoredFiles(removed);
     res.status(204).send();

@@ -27,9 +27,11 @@ CREATE TABLE timeline_entry_files (
 
 CREATE INDEX idx_timeline_entry_files_file ON timeline_entry_files(file_id);
 
--- Vaccinations carry over as they are.
+-- Vaccinations carry over as they are. A name that was left empty gets a placeholder
+-- so the entry is kept rather than stopping the migration.
 INSERT INTO timeline_entries (pet_id, type, entry_date, title, next_due_date, created_at)
-SELECT pet_id, 'vaccination', date_administered, left(vaccine_name, 200), next_due_date, created_at
+SELECT pet_id, 'vaccination', date_administered,
+       COALESCE(NULLIF(left(btrim(vaccine_name, E' \t\r\n'), 200), ''), '-'), next_due_date, created_at
 FROM vaccinations;
 
 -- History entries had one free-text field. Its first line becomes the title;
@@ -47,11 +49,14 @@ SELECT
     h.created_at
 FROM medical_history h
 CROSS JOIN LATERAL (
-    SELECT COALESCE(NULLIF(left(btrim(split_part(h.description, E'\n', 1)), 200), ''), '-') AS title
+    SELECT COALESCE(NULLIF(left(btrim(split_part(h.description, E'\n', 1), E' \t\r\n'), 200), ''), '-') AS title
 ) t;
 
+-- An attachment is linked only when the file is recorded under the same pet as the entry.
 INSERT INTO timeline_entry_files (entry_id, file_id)
-SELECT id, attachment_file_id FROM medical_history WHERE attachment_file_id IS NOT NULL;
+SELECT h.id, h.attachment_file_id
+FROM medical_history h
+JOIN files f ON f.id = h.attachment_file_id AND f.pet_id = h.pet_id;
 
 DROP TABLE vaccinations;
 DROP TABLE medical_history;

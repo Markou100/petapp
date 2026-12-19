@@ -10,6 +10,7 @@ import {
   FileError,
   forgetFiles,
   prepareFile,
+  readWeight,
   recordFile,
   removeStoredFiles,
   sendFileError,
@@ -31,7 +32,7 @@ async function loadEntries(db: Queryable, where: string, params: unknown[]) {
               (SELECT json_agg(json_build_object('id', f.id, 'url', '/api/files/' || f.id, 'mime', f.mime, 'name', f.original_name)
                                ORDER BY f.created_at)
                FROM timeline_entry_files ef JOIN files f ON f.id = ef.file_id
-               WHERE ef.entry_id = e.id),
+               WHERE ef.entry_id = e.id AND f.pet_id = e.pet_id),
               '[]'::json) AS files
      FROM timeline_entries e
      WHERE ${where}
@@ -93,11 +94,9 @@ function readEntry(body: any, current?: any): { error: string } | { values: Reco
 
   if (has('weight_kg') && body.weight_kg !== null && body.weight_kg !== '') {
     if (type !== 'weight') return { error: 'weight_kg belongs to a weight entry' };
-    const n = Number(body.weight_kg);
-    if (typeof body.weight_kg === 'object' || Number.isNaN(n) || n <= 0 || n > 500) {
-      return { error: 'weight_kg must be above 0 and at most 500' };
-    }
-    values.weight_kg = n;
+    const weight = readWeight(body.weight_kg);
+    if (weight === null) return { error: 'weight_kg must be a number from 0.01 to 500' };
+    values.weight_kg = weight;
   } else if (has('weight_kg')) {
     values.weight_kg = null;
   }
@@ -124,7 +123,7 @@ function readEntry(body: any, current?: any): { error: string } | { values: Reco
 }
 
 // The pet's current weight is that of its latest-dated weight entry.
-async function refreshCurrentWeight(client: PoolClient, petId: string): Promise<void> {
+export async function refreshCurrentWeight(client: PoolClient, petId: string): Promise<void> {
   await client.query(
     `UPDATE pets SET weight_kg = latest.weight_kg, updated_at = NOW()
      FROM (SELECT weight_kg FROM timeline_entries
@@ -226,7 +225,8 @@ export const deleteEntry = async (req: PetRequest, res: Response) => {
         req.petId,
       ]);
       if (entry.rows[0]?.type === 'weight') await refreshCurrentWeight(client, req.petId!);
-      return forgetFiles(client, files.rows.map((f) => f.file_id));
+      // The links went with the entry; a file goes only if nothing else still uses it.
+      return forgetFiles(client, req.petId!, files.rows.map((f) => f.file_id));
     });
     removeStoredFiles(removed);
     res.status(204).send();
@@ -280,13 +280,14 @@ export const detachFile = async (req: PetRequest, res: Response) => {
     const removed = await withPetLocked(pool, req.petId!, req.userId!, 'edit', async (client) => {
       // The file must belong to this very entry; an id from elsewhere finds nothing.
       const link = await client.query(
-        `DELETE FROM timeline_entry_files ef USING timeline_entries e
+        `DELETE FROM timeline_entry_files ef USING timeline_entries e, files f
          WHERE ef.entry_id = e.id AND e.id = $1 AND e.pet_id = $2 AND ef.file_id = $3
+           AND f.id = ef.file_id AND f.pet_id = e.pet_id
          RETURNING ef.file_id`,
         [req.params.id, req.petId, req.params.fileId]
       );
       if (!link.rows[0]) return null;
-      return forgetFiles(client, [link.rows[0].file_id]);
+      return forgetFiles(client, req.petId!, [link.rows[0].file_id]);
     });
     if (removed === null) return sendError(res, 404, 'not_found', 'Not found');
     removeStoredFiles(removed);

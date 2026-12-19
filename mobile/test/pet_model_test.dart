@@ -75,7 +75,6 @@ void main() {
       'colour': 'white',
       'neutered': null,
       'date_of_birth': '2023-05-01',
-      'weight_kg': null,
       'microchip': null,
       'notes': null,
       'deceased_at': null,

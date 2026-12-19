@@ -1,5 +1,7 @@
 import 'package:petapp/l10n/app_localizations.dart';
 
+import '../timeline/timeline_models.dart' show parseWeight;
+
 const speciesList = ['dog', 'cat', 'rabbit', 'bird', 'rodent', 'reptile', 'fish', 'other'];
 
 /// A calendar date from the server ("2023-05-01"), read without shifting it by a time zone.
@@ -80,8 +82,9 @@ String? _text(String? value) {
   return trimmed.isEmpty ? null : trimmed;
 }
 
-/// The body sent to create or change a pet. Every optional field is always
-/// present, as `null` when empty, so clearing a field on the form clears it on the server.
+/// The body sent to create or change a pet. Optional fields are always present, as
+/// `null` when empty, so clearing a field on the form clears it on the server. The
+/// weight is the exception: see below.
 Map<String, dynamic> petRequest({
   required String name,
   required String species,
@@ -91,11 +94,15 @@ Map<String, dynamic> petRequest({
   bool? neutered,
   DateTime? dateOfBirth,
   String? weightKg,
+  String? initialWeightKg,
   String? microchip,
   String? notes,
   DateTime? deceasedAt,
 }) {
-  final weight = _text(weightKg);
+  // A weight is a measurement. It is sent only when the person typed a different one,
+  // so saving the form can never push back the number it was opened with.
+  final weight = parseWeight(weightKg);
+  final weightChanged = weight != null && weight != parseWeight(initialWeightKg);
   return {
     'name': name.trim(),
     'species': species,
@@ -104,20 +111,15 @@ Map<String, dynamic> petRequest({
     'colour': _text(colour),
     'neutered': neutered,
     'date_of_birth': _dateText(dateOfBirth),
-    'weight_kg': weight == null ? null : double.tryParse(weight.replaceAll(',', '.')),
+    if (weightChanged) 'weight_kg': weight,
     'microchip': _text(microchip),
     'notes': _text(notes),
     'deceased_at': _dateText(deceasedAt),
   };
 }
 
-/// Empty, or a number between 0 and 500 written with a dot or a comma.
-bool weightIsValid(String value) {
-  final trimmed = value.trim();
-  if (trimmed.isEmpty) return true;
-  final parsed = double.tryParse(trimmed.replaceAll(',', '.'));
-  return parsed != null && parsed > 0 && parsed <= 500;
-}
+/// Empty, or a weight the server will accept.
+bool weightIsValid(String value) => value.trim().isEmpty || parseWeight(value) != null;
 
 bool microchipIsValid(String value) {
   final trimmed = value.trim();

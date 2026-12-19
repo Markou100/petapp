@@ -47,6 +47,9 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
 
   bool get _canEdit => widget.pet.isOwner;
 
+  /// Fields can be changed by an owner, and not while a request is on its way.
+  bool get _unlocked => _canEdit && !_busy;
+
   static String _weightText(double? kg) => kg == null ? '' : kg.toString().replaceAll(RegExp(r'\.0$'), '');
 
   EntryProblem? get _problem => entryProblem(
@@ -93,7 +96,12 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
       if (_entry == null) {
         final created = await TimelineApi.create(widget.pet.id, body);
         // Stay on the entry so files can be added to it.
-        if (mounted) setState(() => _entry = created);
+        if (mounted) {
+          setState(() {
+            _entry = created;
+            _type = created.type;
+          });
+        }
       } else {
         await TimelineApi.update(_entry!.id, body..remove('type'));
         if (mounted) popIfCurrent(context);
@@ -228,12 +236,15 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     final dateFormat = DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag());
     final isNew = _entry == null;
 
-    Future<DateTime?> pickDay(DateTime initial, {bool future = false}) => showDatePicker(
-          context: context,
-          initialDate: initial,
-          firstDate: DateTime(1990),
-          lastDate: future ? DateTime.now().add(const Duration(days: 365 * 5)) : DateTime.now(),
-        );
+    // The range always includes the date already on the entry, whatever it is.
+    Future<DateTime?> pickDay(DateTime initial, {bool future = false}) {
+      final today = DateUtils.dateOnly(DateTime.now());
+      var first = DateTime(1990);
+      var last = future ? DateTime(today.year + 5, today.month, today.day) : today;
+      if (initial.isBefore(first)) first = initial;
+      if (initial.isAfter(last)) last = initial;
+      return showDatePicker(context: context, initialDate: initial, firstDate: first, lastDate: last);
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -251,6 +262,10 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_busy) const LinearProgressIndicator(),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(l10n.timelineDisclaimer, style: theme.textTheme.bodySmall),
+              ),
               DropdownButtonFormField<String>(
                 key: const Key('entry-type'),
                 initialValue: _type,
@@ -259,14 +274,14 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                   for (final type in entryTypes) DropdownMenuItem(value: type, child: Text(typeName(l10n, type))),
                 ],
                 // The kind of an entry is chosen once, when it is created.
-                onChanged: isNew && _canEdit ? (v) => setState(() => _type = v!) : null,
+                onChanged: isNew && _unlocked ? (v) => setState(() => _type = v!) : null,
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(l10n.entryDate),
                 subtitle: Text(dateFormat.format(_date)),
                 trailing: const Icon(Icons.calendar_today),
-                enabled: _canEdit,
+                enabled: _unlocked,
                 onTap: () async {
                   final picked = await pickDay(_date);
                   if (picked != null) setState(() => _date = picked);
@@ -276,7 +291,8 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                 TextFormField(
                   key: const Key('entry-weight'),
                   controller: _weight,
-                  enabled: _canEdit,
+                  enabled: !_busy,
+                  readOnly: !_canEdit,
                   decoration: InputDecoration(labelText: l10n.weightKg),
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   validator: (v) => parseWeight(v) == null ? l10n.weightInvalid : null,
@@ -285,7 +301,10 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                 TextFormField(
                   key: const Key('entry-title'),
                   controller: _title,
-                  enabled: _canEdit,
+                  enabled: !_busy,
+                  // Read-only, not disabled: a carer must still be able to scroll and select the text.
+                  readOnly: !_canEdit,
+                  maxLines: _canEdit ? 1 : null,
                   maxLength: 200,
                   decoration: InputDecoration(labelText: l10n.entryTitle, counterText: ''),
                   textCapitalization: TextCapitalization.sentences,
@@ -293,9 +312,13 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                 ),
               const SizedBox(height: 16),
               TextFormField(
+                key: const Key('entry-notes'),
                 controller: _notes,
-                enabled: _canEdit,
-                maxLines: 4,
+                enabled: !_busy,
+                readOnly: !_canEdit,
+                // An owner types in a small box; a carer reads the whole text.
+                minLines: _canEdit ? 4 : 1,
+                maxLines: _canEdit ? 4 : null,
                 maxLength: 5000,
                 decoration: InputDecoration(labelText: l10n.notes, counterText: ''),
                 textCapitalization: TextCapitalization.sentences,
@@ -305,8 +328,8 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.nextDue),
                   subtitle: Text(_nextDue == null ? l10n.notSet : dateFormat.format(_nextDue!)),
-                  enabled: _canEdit,
-                  trailing: _nextDue != null && _canEdit
+                  enabled: _unlocked,
+                  trailing: _nextDue != null && _unlocked
                       ? IconButton(
                           icon: const Icon(Icons.clear),
                           tooltip: l10n.clear,

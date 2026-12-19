@@ -9,6 +9,24 @@ class WeightPoint {
   const WeightPoint(this.date, this.kg);
 }
 
+/// Whole calendar days from [from] to [to]. Counted on the dates themselves, so the
+/// day the clocks change (23 or 25 hours long) is still one day.
+int daysBetween(DateTime from, DateTime to) =>
+    DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
+/// Where each measurement sits on the chart: days since the first one across, kilograms up.
+/// Sorted by date; measurements on the same day keep the order they were given in.
+List<FlSpot> chartSpots(List<WeightPoint> points) {
+  if (points.isEmpty) return const [];
+  final indexed = [for (var i = 0; i < points.length; i++) (i, points[i])];
+  indexed.sort((a, b) {
+    final byDay = daysBetween(b.$2.date, a.$2.date);
+    return byDay != 0 ? byDay : a.$1.compareTo(b.$1);
+  });
+  final first = indexed.first.$2.date;
+  return [for (final (_, p) in indexed) FlSpot(daysBetween(first, p.date).toDouble(), p.kg)];
+}
+
 /// The pet's weight over time. Shows nothing until there are two measurements to join.
 class WeightChart extends StatelessWidget {
   final List<WeightPoint> points;
@@ -19,18 +37,17 @@ class WeightChart extends StatelessWidget {
   Widget build(BuildContext context) {
     if (points.length < 2) return const SizedBox.shrink();
 
-    final sorted = [...points]..sort((a, b) => a.date.compareTo(b.date));
+    final spots = chartSpots(points);
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final dayFormat = DateFormat.MMMd(locale);
     final number = NumberFormat.decimalPattern(locale);
 
-    final first = sorted.first.date;
-    double x(DateTime date) => date.difference(first).inDays.toDouble();
-    final lowest = sorted.map((p) => p.kg).reduce((a, b) => a < b ? a : b);
-    final highest = sorted.map((p) => p.kg).reduce((a, b) => a > b ? a : b);
+    final first = points.map((p) => p.date).reduce((a, b) => a.isBefore(b) ? a : b);
+    final lowest = spots.map((s) => s.y).reduce((a, b) => a < b ? a : b);
+    final highest = spots.map((s) => s.y).reduce((a, b) => a > b ? a : b);
     final margin = ((highest - lowest) * 0.2).clamp(0.5, 50.0);
-    final span = x(sorted.last.date);
+    final span = spots.last.x;
 
     return SizedBox(
       height: 180,
@@ -61,7 +78,7 @@ class WeightChart extends StatelessWidget {
                   getTitlesWidget: (value, meta) => Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      dayFormat.format(first.add(Duration(days: value.round()))),
+                      dayFormat.format(DateTime(first.year, first.month, first.day + value.round())),
                       style: theme.textTheme.labelSmall,
                     ),
                   ),
@@ -70,7 +87,7 @@ class WeightChart extends StatelessWidget {
             ),
             lineBarsData: [
               LineChartBarData(
-                spots: [for (final p in sorted) FlSpot(x(p.date), p.kg)],
+                spots: spots,
                 color: theme.colorScheme.primary,
                 barWidth: 3,
                 dotData: const FlDotData(show: true),

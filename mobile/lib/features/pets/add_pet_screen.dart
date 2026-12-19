@@ -55,6 +55,7 @@ class _AddPetScreenState extends State<AddPetScreen> {
       neutered: _neutered,
       dateOfBirth: _dateOfBirth,
       weightKg: _weight.text,
+      initialWeightKg: widget.pet?.weightKg?.toString(),
       microchip: _microchip.text,
       notes: _notes.text,
       deceasedAt: _passedAway

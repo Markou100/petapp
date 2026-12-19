@@ -64,8 +64,14 @@ export async function prepareFile(
   if (file.buffer.length > rules.maxBytes) throw new FileError('file_too_large');
 
   const storedName = crypto.randomBytes(24).toString('hex');
-  await fs.promises.mkdir(env.uploadsDir, { recursive: true });
-  await fs.promises.writeFile(storedPath(storedName), file.buffer, { mode: 0o600 });
+  try {
+    await fs.promises.mkdir(env.uploadsDir, { recursive: true });
+    await fs.promises.writeFile(storedPath(storedName), file.buffer, { mode: 0o600 });
+  } catch (error) {
+    // A write that failed part-way must not leave a piece of the file behind.
+    await fs.promises.unlink(path.join(env.uploadsDir, storedName)).catch(() => undefined);
+    throw error;
+  }
 
   return {
     storedName,
@@ -86,13 +92,34 @@ export async function recordFile(db: Queryable, petId: string, uploadedBy: strin
   return created.rows[0].id;
 }
 
-// Deletes file records on the transaction's connection and returns the names to remove
-// from disk once the transaction has committed.
-export async function forgetFiles(db: Queryable, fileIds: (string | null)[]): Promise<string[]> {
+// Deletes the records of files that nothing points at any more, on the transaction's
+// connection, and returns the names to remove from disk once it has committed.
+// A file still attached to a timeline entry, or still a pet's photo, is left alone,
+// and only files recorded under `petId` are ever touched.
+export async function forgetFiles(db: Queryable, petId: string, fileIds: (string | null)[]): Promise<string[]> {
   const ids = fileIds.filter((id): id is string => !!id);
   if (ids.length === 0) return [];
-  const removed = await db.query('DELETE FROM files WHERE id = ANY($1) RETURNING stored_name', [ids]);
+  const removed = await db.query(
+    `DELETE FROM files f
+     WHERE f.id = ANY($1) AND f.pet_id = $2
+       AND NOT EXISTS (SELECT 1 FROM timeline_entry_files ef WHERE ef.file_id = f.id)
+       AND NOT EXISTS (SELECT 1 FROM pets p WHERE p.photo_file_id = f.id)
+     RETURNING f.stored_name`,
+    [ids, petId]
+  );
   return removed.rows.map((r) => r.stored_name);
+}
+
+// A weight as the app accepts it: a number, or text with a dot or a comma, between
+// 0.01 and 500 once rounded to the two decimals that are stored. Anything else is null.
+export function readWeight(value: unknown): number | null {
+  let n: number;
+  if (typeof value === 'number') n = value;
+  else if (typeof value === 'string' && /^\s*\d+([.,]\d+)?\s*$/.test(value)) n = Number(value.trim().replace(',', '.'));
+  else return null;
+  if (!Number.isFinite(n)) return null;
+  const rounded = Math.round(n * 100) / 100;
+  return rounded >= 0.01 && rounded <= 500 ? rounded : null;
 }
 
 // Removes stored files from disk. A missing file is fine; a name that points outside the folder is skipped.
