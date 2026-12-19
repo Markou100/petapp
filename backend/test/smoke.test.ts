@@ -41,12 +41,12 @@ test("one owner cannot read another owner's pet", async () => {
   expect(res.status).toBe(404);
 });
 
-test("one owner cannot read another owner's medical history", async () => {
+test("one owner cannot read another owner's timeline", async () => {
   const login = await request(createApp())
     .post('/api/auth/login')
     .send({ email: 'b@example.com', password: 'correct-horse-9' });
   const res = await request(createApp())
-    .get(`/api/medical/pets/${rexId}/history`)
+    .get(`/api/pets/${rexId}/timeline`)
     .set({ Authorization: `Bearer ${login.body.token}` });
   expect(res.status).toBe(404);
 });

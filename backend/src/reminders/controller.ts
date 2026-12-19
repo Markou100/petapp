@@ -67,12 +67,14 @@ export const deleteReminder = async (req: AuthRequest, res: Response) => {
 export const getDueVaccinations = async (req: AuthRequest, res: Response) => {
   try {
     const result = await pool.query(
-      `SELECT v.*, p.name as pet_name FROM vaccinations v
-       JOIN pets p ON v.pet_id = p.id
+      `SELECT e.id, e.pet_id, e.title AS vaccine_name, e.entry_date AS date_administered, e.next_due_date,
+              p.name AS pet_name
+       FROM timeline_entries e
+       JOIN pets p ON e.pet_id = p.id
        JOIN pet_members m ON m.pet_id = p.id AND m.user_id = $1
-       WHERE v.next_due_date IS NOT NULL
-       AND v.next_due_date <= CURRENT_DATE + INTERVAL '30 days'
-       ORDER BY v.next_due_date ASC`,
+       WHERE e.type = 'vaccination' AND e.next_due_date IS NOT NULL
+       AND e.next_due_date <= CURRENT_DATE + INTERVAL '30 days'
+       ORDER BY e.next_due_date ASC`,
       [req.userId]
     );
 

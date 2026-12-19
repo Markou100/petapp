@@ -2,6 +2,7 @@ import { Pool } from 'pg';
 import { env } from '../config/env';
 import { presentPet } from '../pets/controller';
 import { removeStoredFiles } from '../files/storage';
+import { timelineOfPets } from '../timeline/controller';
 
 // Everything the app holds about one person, for them to download.
 export async function exportAccount(pool: Pool, userId: string) {
@@ -31,12 +32,8 @@ export async function exportAccount(pool: Pool, userId: string) {
     )
   ).rows;
 
-  const vaccinations = (
-    await pool.query('SELECT * FROM vaccinations WHERE pet_id = ANY($1) ORDER BY date_administered', [petIds])
-  ).rows;
-  const history = (
-    await pool.query('SELECT * FROM medical_history WHERE pet_id = ANY($1) ORDER BY date', [petIds])
-  ).rows;
+  const timeline = await timelineOfPets(pool, petIds);
+
   // Reminders about a pet are included only while the person still shares that pet.
   const reminders = (
     await pool.query(
@@ -59,13 +56,7 @@ export async function exportAccount(pool: Pool, userId: string) {
     user,
     pets: pets.map((pet) => ({
       ...presentPet(pet),
-      vaccinations: vaccinations.filter((v) => v.pet_id === pet.id),
-      medical_history: history
-        .filter((h) => h.pet_id === pet.id)
-        .map(({ attachment_file_id, ...entry }) => ({
-          ...entry,
-          attachment_url: attachment_file_id ? `/api/files/${attachment_file_id}` : null,
-        })),
+      timeline: timeline.filter((entry) => entry.pet_id === pet.id),
     })),
     shared_with_me: sharedWithMe,
     reminders,
@@ -116,7 +107,6 @@ export async function deleteAccount(pool: Pool, userId: string, uploadsDir: stri
     // A shop outlives the account that registered it.
     await client.query('UPDATE stores SET owner_id = NULL WHERE owner_id = $1', [userId]);
     await client.query('UPDATE stores SET approved_by = NULL WHERE approved_by = $1', [userId]);
-    await client.query('UPDATE medical_history SET created_by = NULL WHERE created_by = $1', [userId]);
     await client.query('DELETE FROM users WHERE id = $1', [userId]);
     await client.query('COMMIT');
   } catch (error) {

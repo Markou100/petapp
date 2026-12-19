@@ -89,10 +89,7 @@ test('a stranger gets 404 on the pet and on its records', async () => {
     api().get(`/api/pets/${rex}`),
     api().put(`/api/pets/${rex}`).send({ name: 'Mine now' }),
     api().delete(`/api/pets/${rex}`),
-    api().get(`/api/medical/pets/${rex}/vaccinations`),
-    api().get(`/api/medical/pets/${rex}/history`),
-    api().post(`/api/medical/pets/${rex}/vaccinations`).send({ vaccine_name: 'X', date_administered: '2026-01-01' }),
-    api().post(`/api/medical/pets/${rex}/history`).send({ date: '2026-01-01', description: 'X' }),
+    api().get(`/api/pets/${rex}/timeline`),
   ]) {
     const res = await call.set(stranger.auth);
     expect(res.status).toBe(404);
@@ -113,55 +110,6 @@ test('a carer can read the pet but not change or delete it', async () => {
   expect((await testPool.query('SELECT name FROM pets WHERE id = $1', [rex])).rows[0].name).toBe('Rex');
 });
 
-describe('records', () => {
-  let vaccination: string;
-  let entry: string;
-
-  beforeEach(async () => {
-    vaccination = (
-      await api().post(`/api/medical/pets/${rex}/vaccinations`).set(owner.auth).send({ vaccine_name: 'Rabies', date_administered: '2026-01-10' })
-    ).body.id;
-    entry = (
-      await api().post(`/api/medical/pets/${rex}/history`).set(owner.auth).send({ date: '2026-02-01', description: 'Check-up' })
-    ).body.id;
-    expect(vaccination).toBeDefined();
-    expect(entry).toBeDefined();
-  });
-
-  test('a carer can read records but not create, change or delete them', async () => {
-    expect((await api().get(`/api/medical/pets/${rex}/vaccinations`).set(carer.auth)).body.length).toBe(1);
-    expect((await api().get(`/api/medical/pets/${rex}/history`).set(carer.auth)).body.length).toBe(1);
-    for (const call of [
-      api().post(`/api/medical/pets/${rex}/vaccinations`).send({ vaccine_name: 'X', date_administered: '2026-01-01' }),
-      api().post(`/api/medical/pets/${rex}/history`).send({ date: '2026-01-01', description: 'X' }),
-      api().put(`/api/medical/vaccinations/${vaccination}`).send({ vaccine_name: 'Changed' }),
-      api().delete(`/api/medical/vaccinations/${vaccination}`),
-      api().delete(`/api/medical/history/${entry}`),
-    ]) {
-      expect((await call.set(carer.auth)).status).toBe(403);
-    }
-  });
-
-  test('a stranger cannot change or delete a record by its id, and it is unchanged', async () => {
-    for (const call of [
-      api().put(`/api/medical/vaccinations/${vaccination}`).send({ vaccine_name: 'Hacked' }),
-      api().delete(`/api/medical/vaccinations/${vaccination}`),
-      api().delete(`/api/medical/history/${entry}`),
-    ]) {
-      expect((await call.set(stranger.auth)).status).toBe(404);
-    }
-    expect((await testPool.query('SELECT vaccine_name FROM vaccinations WHERE id = $1', [vaccination])).rows[0].vaccine_name).toBe('Rabies');
-    expect((await testPool.query('SELECT 1 FROM medical_history WHERE id = $1', [entry])).rows.length).toBe(1);
-  });
-
-  test('the owner can change and delete records', async () => {
-    const put = await api().put(`/api/medical/vaccinations/${vaccination}`).set(owner.auth).send({ vaccine_name: 'Rabies booster' });
-    expect(put.body.vaccine_name).toBe('Rabies booster');
-    expect((await api().delete(`/api/medical/vaccinations/${vaccination}`).set(owner.auth)).status).toBe(204);
-    expect((await api().delete(`/api/medical/history/${entry}`).set(owner.auth)).status).toBe(204);
-  });
-});
-
 test('GET /pets lists owned and shared pets with the role and member count, and nothing else', async () => {
   await addPet(stranger.id, 'Not mine');
   const mine = await addPet(carer.id, 'Bella');
@@ -179,9 +127,3 @@ test('a reminder for a pet the user cannot see is refused with 404', async () =>
   expect(ok.status).toBe(201);
 });
 
-test('due vaccinations cover shared pets', async () => {
-  await api().post(`/api/medical/pets/${rex}/vaccinations`).set(owner.auth).send({ vaccine_name: 'Rabies', date_administered: '2025-01-10', next_due_date: '2026-01-10' });
-  const res = await api().get('/api/reminders/due-vaccinations').set(carer.auth);
-  expect(res.body.map((v: any) => v.vaccine_name)).toEqual(['Rabies']);
-  expect((await api().get('/api/reminders/due-vaccinations').set(stranger.auth)).body).toEqual([]);
-});

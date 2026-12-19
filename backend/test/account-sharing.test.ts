@@ -54,7 +54,7 @@ test("deleting a carer's account leaves the pet untouched", async () => {
 test('export holds pets I own in full, and pets shared with me by name and role only', async () => {
   const bella = await addPet(nikos.id, 'Bella');
   await addMember(bella, maria.id, 'carer');
-  await testPool.query("INSERT INTO medical_history (pet_id, date, description) VALUES ($1, '2026-02-01', 'Private note about Bella')", [bella]);
+  await testPool.query("INSERT INTO timeline_entries (pet_id, type, entry_date, title) VALUES ($1, 'note', '2026-02-01', 'Private note about Bella')", [bella]);
 
   const data = await exportAccount(testPool, maria.id);
   expect(data.pets.map((p: any) => p.name)).toEqual(['Rex']);

@@ -24,11 +24,11 @@ function tempDirWith(files: Record<string, string>): string {
 test('applies all migrations to an empty database', async () => {
   await emptyDatabase();
   const applied = await migrate(testPool);
-  expect(applied).toEqual(['001_initial.sql', '002_accounts.sql', '003_email_proven.sql', '004_pets_sharing.sql']);
-  for (const t of ['users', 'pets', 'vaccinations', 'medical_history', 'reminders', 'notifications', 'stores']) {
+  expect(applied).toEqual(['001_initial.sql', '002_accounts.sql', '003_email_proven.sql', '004_pets_sharing.sql', '005_timeline.sql']);
+  for (const t of ['users', 'pets', 'timeline_entries', 'reminders', 'notifications', 'stores']) {
     expect(await tableExists(t)).toBe(true);
   }
-  for (const t of ['vet_connections', 'messages', 'appointments', 'community_posts']) {
+  for (const t of ['vet_connections', 'messages', 'appointments', 'community_posts', 'vaccinations', 'medical_history']) {
     expect(await tableExists(t)).toBe(false);
   }
 });

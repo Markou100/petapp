@@ -39,7 +39,12 @@ beforeAll(async () => {
     [petId, ownerId]
   );
 
-  await migrate(testPool, realDir);
+  // Stop at 004: later migrations change these tables again.
+  const upTo004 = fs.mkdtempSync(path.join(os.tmpdir(), 'petapp-upto-004-'));
+  for (const file of fs.readdirSync(realDir).filter((f) => f <= '004_pets_sharing.sql')) {
+    fs.copyFileSync(path.join(realDir, file), path.join(upTo004, file));
+  }
+  await migrate(testPool, upTo004);
 });
 
 test('an existing pet gets its owner as a member with role owner', async () => {

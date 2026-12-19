@@ -122,22 +122,9 @@ describe('simultaneous changes', () => {
 });
 
 describe('files never outlive what they belong to', () => {
-  test('an attachment sent with an impossible date is refused and leaves no file', async () => {
-    const res = await api()
-      .post(`/api/medical/pets/${rex}/history`)
-      .set(owner.auth)
-      .field('date', '2026-02-31')
-      .field('description', 'X-ray')
-      .attach('attachment', PNG, 'x.png');
-    expect(res.status).toBe(400);
-    expect(res.body.code).toBe('validation_failed');
-    expect(filesOnDisk()).toEqual([]);
-    expect((await testPool.query('SELECT 1 FROM files')).rows.length).toBe(0);
-  });
-
   test('impossible dates are refused everywhere a date is taken', async () => {
-    const vaccination = await api().post(`/api/medical/pets/${rex}/vaccinations`).set(owner.auth).send({ vaccine_name: 'X', date_administered: '2026-13-01' });
-    expect(vaccination.status).toBe(400);
+    const entry = await api().post(`/api/pets/${rex}/timeline`).set(owner.auth).send({ type: 'note', title: 'X', entry_date: '2026-13-01' });
+    expect(entry.status).toBe(400);
     const pet = await api().put(`/api/pets/${rex}`).set(owner.auth).send({ date_of_birth: '2023-02-30' });
     expect(pet.status).toBe(400);
     const reminder = await api().post('/api/reminders').set(owner.auth).send({ title: 'X', date: '2027-04-31' });

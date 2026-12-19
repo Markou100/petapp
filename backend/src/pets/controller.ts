@@ -4,6 +4,7 @@ import { sendError } from '../http/errors';
 import { AccessError, PetRequest, sendAccessError, withPetLocked } from './access';
 import { FileError, forgetFiles, PHOTO, prepareFile, recordFile, removeStoredFiles, sendFileError } from '../files/storage';
 import { isRealDate } from '../middleware/validate';
+import { todayInAthens } from '../http/dates';
 
 export const SPECIES = ['dog', 'cat', 'rabbit', 'bird', 'rodent', 'reptile', 'fish', 'other'];
 
@@ -49,7 +50,7 @@ function readFields(body: any): { error: string } | { values: Record<string, unk
       return { error: 'microchip must be exactly 15 digits' };
     } else if (field === 'date_of_birth' || field === 'deceased_at') {
       if (!isRealDate(value)) return { error: `${field} must be a date (YYYY-MM-DD)` };
-      if (new Date(value).getTime() > Date.now()) return { error: `${field} cannot be in the future` };
+      if (value > todayInAthens()) return { error: `${field} cannot be in the future` };
     } else {
       const max = { name: 100, breed: 100, colour: 60, notes: 2000 }[field as string];
       value = value.trim();

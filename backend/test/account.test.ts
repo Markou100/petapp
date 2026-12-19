@@ -40,8 +40,8 @@ beforeEach(async () => {
 test("export contains the owner's profile, pets with their records, reminders, and nothing of another owner's", async () => {
   const rex = await addPet(maria.id, 'Rex');
   await addPet(nikos.id, 'Bella');
-  await testPool.query("INSERT INTO vaccinations (pet_id, vaccine_name, date_administered) VALUES ($1, 'Rabies', '2026-01-10')", [rex]);
-  await testPool.query("INSERT INTO medical_history (pet_id, date, description) VALUES ($1, '2026-02-01', 'Check-up')", [rex]);
+  await testPool.query("INSERT INTO timeline_entries (pet_id, type, entry_date, title) VALUES ($1, 'vaccination', '2026-01-10', 'Rabies')", [rex]);
+  await testPool.query("INSERT INTO timeline_entries (pet_id, type, entry_date, title) VALUES ($1, 'vet_visit', '2026-02-01', 'Check-up')", [rex]);
   await testPool.query("INSERT INTO reminders (user_id, pet_id, title, date) VALUES ($1, $2, 'Food', '2026-03-01')", [maria.id, rex]);
 
   const res = await request(createApp()).get('/api/users/me/export').set(maria.auth);
@@ -50,8 +50,7 @@ test("export contains the owner's profile, pets with their records, reminders, a
   expect(res.body.user.email).toBe('maria@example.com');
   expect(res.body.user.terms_version).toBe('2026-12');
   expect(res.body.pets.map((p: any) => p.name)).toEqual(['Rex']);
-  expect(res.body.pets[0].vaccinations[0].vaccine_name).toBe('Rabies');
-  expect(res.body.pets[0].medical_history[0].description).toBe('Check-up');
+  expect(res.body.pets[0].timeline.map((e: any) => e.title)).toEqual(['Check-up', 'Rabies']);
   expect(res.body.reminders[0].title).toBe('Food');
   expect(JSON.stringify(res.body)).not.toContain('Bella');
   expect(JSON.stringify(res.body)).not.toContain('nikos@example.com');
@@ -80,13 +79,13 @@ test('delete with the wrong or a missing password answers 401 and deletes nothin
 test('delete with the right password removes the user, pets and records, and nothing of others', async () => {
   const rex = await addPet(maria.id, 'Rex');
   await addPet(nikos.id, 'Bella');
-  await testPool.query("INSERT INTO vaccinations (pet_id, vaccine_name, date_administered) VALUES ($1, 'Rabies', '2026-01-10')", [rex]);
+  await testPool.query("INSERT INTO timeline_entries (pet_id, type, entry_date, title) VALUES ($1, 'vaccination', '2026-01-10', 'Rabies')", [rex]);
 
   const res = await request(createApp()).delete('/api/users/me').set(maria.auth).send({ password: PASSWORD });
   expect(res.status).toBe(204);
   expect((await testPool.query('SELECT 1 FROM users WHERE id = $1', [maria.id])).rows.length).toBe(0);
   expect((await testPool.query('SELECT name FROM pets')).rows).toEqual([{ name: 'Bella' }]);
-  expect((await testPool.query('SELECT 1 FROM vaccinations')).rows.length).toBe(0);
+  expect((await testPool.query('SELECT 1 FROM timeline_entries')).rows.length).toBe(0);
 });
 
 test('after deletion the old token is refused', async () => {
@@ -100,7 +99,8 @@ test("deleting removes the owner's files and leaves another owner's file", async
   const rex = await addPet(maria.id, 'Rex', 'mine');
   await addPet(nikos.id, 'Bella', 'theirs');
   const attachment = await addFile(rex, 'result');
-  await testPool.query("INSERT INTO medical_history (pet_id, date, description, attachment_file_id) VALUES ($1, '2026-02-01', 'X-ray', $2)", [rex, attachment]);
+  const entry = await testPool.query("INSERT INTO timeline_entries (pet_id, type, entry_date, title) VALUES ($1, 'document', '2026-02-01', 'X-ray') RETURNING id", [rex]);
+  await testPool.query('INSERT INTO timeline_entry_files (entry_id, file_id) VALUES ($1, $2)', [entry.rows[0].id, attachment]);
 
   await deleteAccount(testPool, maria.id, uploads);
 

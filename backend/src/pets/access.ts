@@ -49,13 +49,11 @@ export function requirePet(permission: Permission, param: string = 'petId') {
   };
 }
 
-const RECORD_TABLES = { vaccination: 'vaccinations', history: 'medical_history' } as const;
-
-// Guards a route addressed by the id of one of a pet's records.
-export function requireRecord(kind: keyof typeof RECORD_TABLES, permission: Permission, param: string = 'id') {
+// Guards a route addressed by the id of a timeline entry: the pet is found through the entry.
+export function requireEntry(permission: Permission, param: string = 'id') {
   return (req: PetRequest, res: Response, next: NextFunction) => {
     pool
-      .query(`SELECT pet_id FROM ${RECORD_TABLES[kind]} WHERE id = $1`, [req.params[param]])
+      .query('SELECT pet_id FROM timeline_entries WHERE id = $1', [req.params[param]])
       .then((found) => check(req, res, next, found.rows[0]?.pet_id ?? null, permission))
       .catch(next);
   };

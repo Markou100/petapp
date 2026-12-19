@@ -100,27 +100,10 @@ test('an executable named photo.jpg is refused and nothing is written to disk', 
   expect((await testPool.query('SELECT 1 FROM files')).rows.length).toBe(0);
 });
 
-test('a PDF is refused as a pet photo and accepted as a history attachment', async () => {
+test('a PDF is refused as a pet photo', async () => {
   const asPhoto = await uploadPhoto(PDF, 'scan.pdf');
   expect(asPhoto.status).toBe(400);
   expect(asPhoto.body.code).toBe('file_rejected');
-
-  const entry = await api()
-    .post(`/api/medical/pets/${rex}/history`)
-    .set(owner.auth)
-    .field('date', '2026-02-01')
-    .field('description', 'Blood test')
-    .attach('attachment', PDF, 'result.pdf');
-  expect(entry.status).toBe(201);
-  expect(entry.body.attachment_url).toMatch(/^\/api\/files\//);
-  const got = await api().get(entry.body.attachment_url).set(carer.auth);
-  expect(got.headers['content-type']).toBe('application/pdf');
-});
-
-test('a history entry without a file still works, as JSON', async () => {
-  const entry = await api().post(`/api/medical/pets/${rex}/history`).set(owner.auth).send({ date: '2026-02-01', description: 'Check-up' });
-  expect(entry.status).toBe(201);
-  expect(entry.body.attachment_url).toBeNull();
 });
 
 test('an 11 MB image is refused as a photo with file_too_large and nothing is kept', async () => {
@@ -131,14 +114,9 @@ test('an 11 MB image is refused as a photo with file_too_large and nothing is ke
   expect(filesOnDisk()).toEqual([]);
 });
 
-test('a 20 MB upload is refused before it is read in full', async () => {
-  const huge = Buffer.concat([PDF, Buffer.alloc(20 * 1024 * 1024)]);
-  const res = await api()
-    .post(`/api/medical/pets/${rex}/history`)
-    .set(owner.auth)
-    .field('date', '2026-02-01')
-    .field('description', 'Huge')
-    .attach('attachment', huge, 'huge.pdf');
+test('a 20 MB upload is refused and nothing is kept', async () => {
+  const huge = Buffer.concat([PNG, Buffer.alloc(20 * 1024 * 1024)]);
+  const res = await uploadPhoto(huge, 'huge.png');
   expect(res.status).toBe(400);
   expect(res.body.code).toBe('file_too_large');
   expect(filesOnDisk()).toEqual([]);
@@ -163,19 +141,9 @@ test('replacing the photo deletes the old file, and removing it leaves none', as
   expect((await api().get(`/api/pets/${rex}`).set(owner.auth)).body.photo_url).toBeNull();
 });
 
-test('deleting a history entry or the pet deletes their files from disk', async () => {
+test('deleting the pet deletes its photo from disk', async () => {
   await uploadPhoto(PNG, 'rex.png');
-  const entry = await api()
-    .post(`/api/medical/pets/${rex}/history`)
-    .set(owner.auth)
-    .field('date', '2026-02-01')
-    .field('description', 'X-ray')
-    .attach('attachment', PNG, 'xray.png');
-  expect(filesOnDisk().length).toBe(2);
-
-  await api().delete(`/api/medical/history/${entry.body.id}`).set(owner.auth);
   expect(filesOnDisk().length).toBe(1);
-
   await api().delete(`/api/pets/${rex}`).set(owner.auth);
   expect(filesOnDisk()).toEqual([]);
 });
