@@ -3,6 +3,7 @@ import 'package:petapp/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'dart:io' show Platform;
+import '../../core/api_errors.dart';
 import 'auth_provider.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
@@ -88,15 +89,16 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
 
+    final l10n = AppLocalizations.of(context);
     try {
       await context.read<AuthProvider>().login(
             _emailController.text.trim(),
             _passwordController.text,
           );
     } catch (e) {
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) setState(() => _error = errorText(l10n, e));
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

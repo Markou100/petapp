@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import '../../core/api_client.dart';
 
@@ -53,15 +55,55 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> register(String email, String password) async {
-    final response = await ApiClient.post('/auth/register', {
-      'email': email,
-      'password': password,
-    });
+  Future<void> _startSession(dynamic response) async {
     await ApiClient.setToken(response['token']);
     _user = response['user'];
     _isAuthenticated = true;
     notifyListeners();
+  }
+
+  Future<void> register(
+    String email,
+    String password, {
+    required bool acceptedTerms,
+    String? locale,
+  }) async {
+    final response = await ApiClient.post('/auth/register', {
+      'email': email,
+      'password': password,
+      'accepted_terms': acceptedTerms,
+      if (locale != null) 'locale': locale,
+    });
+    await _startSession(response);
+  }
+
+  Future<void> requestPasswordReset(String email) async {
+    await ApiClient.post('/auth/forgot-password', {'email': email});
+  }
+
+  Future<void> resetPassword(String email, String code, String password) async {
+    final response = await ApiClient.post('/auth/reset-password', {
+      'email': email,
+      'code': code,
+      'password': password,
+    });
+    await _startSession(response);
+  }
+
+  /// Deletes the account for good. Accounts with a password confirm with it;
+  /// accounts created through Google or Apple confirm with their email.
+  Future<void> deleteAccount({String? password, String? confirmEmail}) async {
+    await ApiClient.delete('/users/me', {
+      if (password != null) 'password': password,
+      if (confirmEmail != null) 'confirm_email': confirmEmail,
+    });
+    await logout();
+  }
+
+  /// Everything the app holds about the owner, as JSON text.
+  Future<String> exportAccount() async {
+    final data = await ApiClient.get('/users/me/export');
+    return const JsonEncoder.withIndent('  ').convert(data);
   }
 
   Future<void> logout() async {
@@ -69,10 +111,6 @@ class AuthProvider extends ChangeNotifier {
     _user = null;
     _isAuthenticated = false;
     notifyListeners();
-  }
-
-  Future<void> forgotPassword(String email) async {
-    await ApiClient.post('/auth/forgot-password', {'email': email});
   }
 
   // Refresh user data from server

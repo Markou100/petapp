@@ -9,7 +9,10 @@ class ApiException implements Exception {
   final int statusCode;
   final String message;
 
-  const ApiException(this.statusCode, this.message);
+  /// The server's stable name for the problem, when it sent one.
+  final String? code;
+
+  const ApiException(this.statusCode, this.message, {this.code});
 
   @override
   String toString() => message;
@@ -59,10 +62,11 @@ class ApiClient {
     return handleResponse(response);
   }
 
-  static Future<dynamic> delete(String path) async {
+  static Future<dynamic> delete(String path, [Map<String, dynamic>? body]) async {
     final response = await httpClient.delete(
       Uri.parse('$apiBaseUrl$path'),
       headers: await _headers(),
+      body: body == null ? null : jsonEncode(body),
     );
     return handleResponse(response);
   }
@@ -88,7 +92,8 @@ class ApiClient {
     }
 
     if (isJson && decoded is Map && decoded['error'] is String) {
-      throw ApiException(status, decoded['error'] as String);
+      final code = decoded['code'];
+      throw ApiException(status, decoded['error'] as String, code: code is String ? code : null);
     }
     throw ApiException(status, 'Request failed ($status)');
   }

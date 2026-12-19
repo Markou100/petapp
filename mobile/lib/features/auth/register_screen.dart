@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
+
+import '../../core/api_errors.dart';
 import 'auth_provider.dart';
+import 'terms_checkbox.dart';
+
+const minPasswordLength = 8;
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -15,11 +20,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
+  bool _acceptedTerms = false;
   bool _isLoading = false;
   String? _error;
 
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
+
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final auth = context.read<AuthProvider>();
 
     setState(() {
       _isLoading = true;
@@ -27,15 +37,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      await context.read<AuthProvider>().register(
-            _emailController.text.trim(),
-            _passwordController.text,
-          );
+      await auth.register(
+        _emailController.text.trim(),
+        _passwordController.text,
+        acceptedTerms: _acceptedTerms,
+        locale: locale,
+      );
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) setState(() => _error = errorText(l10n, e));
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -44,7 +56,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.createAccount)),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
@@ -55,14 +67,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 controller: _emailController,
                 decoration: InputDecoration(labelText: l10n.email),
                 keyboardType: TextInputType.emailAddress,
-                validator: (v) => v!.isEmpty ? l10n.fieldRequired : null,
+                autocorrect: false,
+                validator: (v) => v!.trim().isEmpty ? l10n.fieldRequired : null,
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _passwordController,
-                decoration: InputDecoration(labelText: l10n.password),
+                decoration: InputDecoration(labelText: l10n.password, helperText: l10n.passwordMinLength),
                 obscureText: true,
-                validator: (v) => v!.length < 6 ? l10n.passwordMinLength : null,
+                validator: (v) => v!.length < minPasswordLength ? l10n.passwordMinLength : null,
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -71,13 +84,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 obscureText: true,
                 validator: (v) => v != _passwordController.text ? l10n.passwordsDoNotMatch : null,
               ),
+              const SizedBox(height: 8),
+              TermsCheckbox(
+                value: _acceptedTerms,
+                onChanged: (v) => setState(() => _acceptedTerms = v),
+              ),
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 Text(_error!, style: const TextStyle(color: Colors.red)),
               ],
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: _isLoading ? null : _register,
+                onPressed: _isLoading || !_acceptedTerms ? null : _register,
                 child: _isLoading
                     ? const SizedBox(
                         height: 20,

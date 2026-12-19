@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 import '../../core/locale_provider.dart';
+import 'account_screen.dart';
 import '../../core/biometric_service.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -65,6 +66,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 const Divider(),
                 const LanguageSelector(),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.manage_accounts),
+                  title: Text(l10n.account),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AccountScreen()),
+                  ),
+                ),
               ],
             ),
     );

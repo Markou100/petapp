@@ -12,3 +12,6 @@ final String apiBaseUrl = normaliseBaseUrl(
 );
 
 final String serverBaseUrl = serverBaseUrlOf(apiBaseUrl);
+
+/// Where the privacy terms can be read. Set with `--dart-define=PRIVACY_URL=...`.
+const String privacyUrl = String.fromEnvironment('PRIVACY_URL', defaultValue: 'https://petapp.example/privacy');

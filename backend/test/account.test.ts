@@ -153,3 +153,12 @@ test('an account without a password is deleted by confirming its email', async (
   const ok = await request(createApp()).delete('/api/users/me').set(maria.auth).send({ confirm_email: 'MARIA@example.com' });
   expect(ok.status).toBe(204);
 });
+
+test('the profile says whether the account has a password, without revealing it', async () => {
+  const withPassword = await request(createApp()).get('/api/users/me').set(maria.auth);
+  expect(withPassword.body.has_password).toBe(true);
+  expect(withPassword.body.password).toBeUndefined();
+  await testPool.query('UPDATE users SET password = NULL WHERE id = $1', [nikos.id]);
+  const without = await request(createApp()).get('/api/users/me').set(nikos.auth);
+  expect(without.body.has_password).toBe(false);
+});

@@ -8,7 +8,7 @@ import { deleteAccount, exportAccount } from './account';
 export const getProfile = async (req: AuthRequest, res: Response) => {
   try {
     const result = await pool.query(
-      'SELECT id, email, role, name, contact_info, created_at FROM users WHERE id = $1',
+      'SELECT id, email, role, name, contact_info, created_at, password IS NOT NULL AS has_password FROM users WHERE id = $1',
       [req.userId]
     );
 
