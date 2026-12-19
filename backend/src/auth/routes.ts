@@ -10,7 +10,8 @@ router.post(
   registerRateLimit,
   validate([
     { field: 'email', required: true, type: 'email' },
-    { field: 'password', required: true, type: 'string', minLength: 6, maxLength: 100 },
+    { field: 'password', required: true, type: 'string', maxLength: 100 },
+    { field: 'locale', type: 'enum', enum: ['el', 'en'] },
   ]),
   register
 );

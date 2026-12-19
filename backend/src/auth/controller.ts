@@ -9,13 +9,22 @@ export function signToken(user: { id: string; role: string }): string {
   return jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, { expiresIn: '7d' });
 }
 
+export const MIN_PASSWORD_LENGTH = 8;
+
 export function normaliseEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
 export const register = async (req: Request, res: Response) => {
   const email = normaliseEmail(req.body.email);
-  const { password } = req.body;
+  const { password, locale } = req.body;
+
+  if (req.body.accepted_terms !== true) {
+    return sendError(res, 400, 'terms_required', 'The privacy terms must be accepted');
+  }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return sendError(res, 400, 'weak_password', `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+  }
 
   try {
     const existing = await pool.query('SELECT id FROM users WHERE lower(email) = $1', [email]);
@@ -26,8 +35,9 @@ export const register = async (req: Request, res: Response) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const result = await pool.query(
-      "INSERT INTO users (email, password, role) VALUES ($1, $2, 'owner') RETURNING id, email, role",
-      [email, hashedPassword]
+      `INSERT INTO users (email, password, role, terms_accepted_at, terms_version, locale)
+       VALUES ($1, $2, 'owner', NOW(), $3, $4) RETURNING id, email, role`,
+      [email, hashedPassword, env.termsVersion, locale || null]
     );
 
     const user = result.rows[0];

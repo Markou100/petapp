@@ -8,7 +8,7 @@ beforeAll(resetDatabase);
 async function register(email: string, extra: object = {}) {
   return request(createApp())
     .post('/api/auth/register')
-    .send({ email, password: 'correct-horse-9', ...extra });
+    .send({ email, password: 'correct-horse-9', accepted_terms: true, ...extra });
 }
 
 let rexId: string;
@@ -72,4 +72,11 @@ test('createAdmin makes an account that can log in as admin, and is repeatable',
   expect(res.body.user.role).toBe('admin');
   const count = await testPool.query("SELECT count(*)::int AS n FROM users WHERE email = 'admin@example.com'");
   expect(count.rows[0].n).toBe(1);
+});
+
+test('createAdmin treats the email without regard to case', async () => {
+  await createAdmin(testPool, 'Boss@Example.com', 'a-long-admin-password');
+  await createAdmin(testPool, 'boss@example.com', 'another-long-password');
+  const rows = await testPool.query("SELECT email, role FROM users WHERE lower(email) = 'boss@example.com'");
+  expect(rows.rows).toEqual([{ email: 'boss@example.com', role: 'admin' }]);
 });

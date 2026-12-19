@@ -6,6 +6,7 @@ export interface Env {
   jwtSecret: string;
   corsOrigins: string[];
   trustProxy: number;
+  termsVersion: string;
   redisUrl?: string;
 }
 
@@ -44,7 +45,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, redisUrl: source.REDIS_URL || undefined };
+  const termsVersion = source.TERMS_VERSION || '2026-12';
+
+  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, termsVersion, redisUrl: source.REDIS_URL || undefined };
 }
 
 export const env = loadEnv();

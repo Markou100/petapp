@@ -5,8 +5,9 @@ import { Pool } from 'pg';
 export async function createAdmin(pool: Pool, email: string, password: string): Promise<void> {
   const hashed = await bcrypt.hash(password, 10);
   await pool.query(
-    `INSERT INTO users (email, password, role) VALUES ($1, $2, 'admin')
-     ON CONFLICT (email) DO UPDATE SET password = EXCLUDED.password, role = 'admin', updated_at = NOW()`,
-    [email, hashed]
+    `INSERT INTO users (email, password, role) VALUES (lower($1), $2, 'admin')
+     ON CONFLICT (lower(email)) DO UPDATE
+       SET password = EXCLUDED.password, role = 'admin', tokens_valid_after = date_trunc('second', NOW()), updated_at = NOW()`,
+    [email.trim(), hashed]
   );
 }
