@@ -10,6 +10,8 @@ export interface Env {
   nodeEnv: string;
   smtpUrl?: string;
   mailFrom?: string;
+  googleClientIds: string[];
+  appleClientIds: string[];
   redisUrl?: string;
 }
 
@@ -56,9 +58,17 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
+  const list = (value: string | undefined) =>
+    (value || '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+  const googleClientIds = list(source.GOOGLE_CLIENT_IDS);
+  const appleClientIds = list(source.APPLE_CLIENT_IDS);
+
   const termsVersion = source.TERMS_VERSION || '2026-12';
 
-  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, termsVersion, nodeEnv, smtpUrl, mailFrom, redisUrl: source.REDIS_URL || undefined };
+  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, termsVersion, nodeEnv, smtpUrl, mailFrom, googleClientIds, appleClientIds, redisUrl: source.REDIS_URL || undefined };
 }
 
 export const env = loadEnv();

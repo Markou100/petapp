@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { register, login, forgotPassword, resetPassword } from './controller';
+import { register, login, forgotPassword, resetPassword, googleSignIn, appleSignIn } from './controller';
 import { validate } from '../middleware/validate';
 import { loginRateLimit, registerRateLimit, forgotPasswordRateLimit } from '../middleware/rateLimit';
 
@@ -42,6 +42,26 @@ router.post(
     { field: 'password', required: true, type: 'string', maxLength: 100 },
   ]),
   resetPassword
+);
+
+router.post(
+  '/google',
+  loginRateLimit,
+  validate([
+    { field: 'id_token', required: true, type: 'string', maxLength: 5000 },
+    { field: 'locale', type: 'enum', enum: ['el', 'en'] },
+  ]),
+  googleSignIn
+);
+
+router.post(
+  '/apple',
+  loginRateLimit,
+  validate([
+    { field: 'identity_token', required: true, type: 'string', maxLength: 5000 },
+    { field: 'locale', type: 'enum', enum: ['el', 'en'] },
+  ]),
+  appleSignIn
 );
 
 export default router;

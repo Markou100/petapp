@@ -33,6 +33,10 @@ Password reset sends a 6-digit code by email. Set `SMTP_URL` (for example `smtps
 
 Without `SMTP_URL`, outside production, the server prints the email to its log instead of sending it. In production the server refuses to start without both settings.
 
+## Google and Apple sign-in
+
+The apps send the server a sign-in token from Google or Apple, and the server checks it. Set `GOOGLE_CLIENT_IDS` to the OAuth client IDs of the Android and iOS apps (comma-separated), and `APPLE_CLIENT_IDS` to the iOS app's bundle identifier. While a list is empty, that sign-in method answers "not configured".
+
 ## Sign-in limits
 
 Wrong sign-in attempts are limited per email address and per network address. Counts are kept in the server's memory, or in Redis when `REDIS_URL` is set (needed when more than one server instance runs). When the server sits behind a proxy or load balancer, set `TRUST_PROXY` to the number of proxies so it sees each caller's real address.

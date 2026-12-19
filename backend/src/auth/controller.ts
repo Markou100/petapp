@@ -6,6 +6,8 @@ import { env } from '../config/env';
 import { sendError } from '../http/errors';
 import { sendMail } from '../mail/mailer';
 import { createResetCode, consumeResetCode, resetEmail } from './password-reset';
+import { IdentityError, Provider, verifyIdentityToken } from './identity';
+import { signInWithIdentity, SocialError } from './social';
 
 export function signToken(user: { id: string; role: string }): string {
   return jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, { expiresIn: '7d' });
@@ -129,3 +131,29 @@ export const resetPassword = async (req: Request, res: Response) => {
     client.release();
   }
 };
+
+// Sign-in with a token from Google or Apple.
+const socialSignIn = (provider: Provider, tokenField: string) => async (req: Request, res: Response) => {
+  try {
+    const identity = await verifyIdentityToken(provider, req.body[tokenField]);
+    const { user } = await signInWithIdentity(pool, identity, {
+      acceptedTerms: req.body.accepted_terms === true,
+      locale: req.body.locale,
+    });
+    res.json({ user: { id: user.id, email: user.email, role: user.role }, token: signToken(user) });
+  } catch (error) {
+    if (error instanceof IdentityError) {
+      return error.code === 'provider_not_configured'
+        ? sendError(res, 503, 'provider_not_configured', error.message)
+        : sendError(res, 401, 'invalid_token', error.message);
+    }
+    if (error instanceof SocialError) {
+      return sendError(res, 409, error.code, error.message);
+    }
+    console.error(`${provider} sign-in failed:`, (error as Error).message);
+    sendError(res, 500, 'server_error', 'Sign-in failed');
+  }
+};
+
+export const googleSignIn = socialSignIn('google', 'id_token');
+export const appleSignIn = socialSignIn('apple', 'identity_token');

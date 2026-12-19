@@ -5,6 +5,8 @@ const testDatabaseUrl = process.env.TEST_DATABASE_URL || 'postgresql://localhost
 process.env.DATABASE_URL = testDatabaseUrl;
 process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-1234';
 process.env.CORS_ORIGINS = 'http://localhost:5173';
+process.env.GOOGLE_CLIENT_IDS = 'test-google-client';
+process.env.APPLE_CLIENT_IDS = 'gr.petapp.test';
 
 export const testPool = new Pool({ connectionString: testDatabaseUrl });
 
