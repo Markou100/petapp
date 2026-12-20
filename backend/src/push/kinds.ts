@@ -25,4 +25,7 @@ export const KINDS: Record<string, Kind> = {
   own_pet_alert: { switchable: true, holdable: false, visible: true, audience: 'owner' },
 };
 
+// A pet someone helped look for is home. A thank-you, sent once.
+KINDS.lost_pet_found = { switchable: false, holdable: true, visible: true };
+
 export const SWITCHABLE_KINDS = Object.keys(KINDS).filter((k) => KINDS[k].switchable);

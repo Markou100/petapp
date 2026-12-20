@@ -56,6 +56,8 @@ export const markLost = async (req: PetRequest, res: Response) => {
       );
       return true;
     });
+    // Helpers nearby hear at once.
+    if (created) await afterLost().catch((error) => console.error('Alerting helpers failed:', (error as Error).message));
     res.status(created ? 201 : 200).json(await openReport(pool, req.petId!));
   } catch (error) {
     if (error instanceof AccessError) return sendAccessError(res, error);
@@ -84,4 +86,10 @@ export const markFound = async (req: PetRequest, res: Response) => {
 let onFound: (client: Queryable, reportId: string, petId: string) => Promise<void> = async () => undefined;
 export function setOnFound(handler: typeof onFound): void {
   onFound = handler;
+}
+
+// What follows a pet being marked missing; filled in by the alerts module.
+let afterLost: () => Promise<void> = async () => undefined;
+export function setAfterLost(handler: typeof afterLost): void {
+  afterLost = handler;
 }

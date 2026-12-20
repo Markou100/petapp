@@ -14,7 +14,7 @@ import { sendUnavailable } from './qr/pages';
 import { adminShopsRouter, offersRouter, reachRouter, shopOffersRouter, shopsRouter, wishesRouter } from './shops/routes';
 import notificationRoutes from './notifications/routes';
 import { adminPlacesRouter, checkinsRouter, listingsRouter, mapRouter, pointsRouter, publicPlacesRouter } from './places/routes';
-import { publicLostRouter } from './lost/routes';
+import { helpRouter, lostRouter, publicLostRouter } from './lost/routes';
 import { apiRateLimit } from './middleware/rateLimit';
 import { env } from './config/env';
 import { sendError } from './http/errors';
@@ -42,6 +42,8 @@ export function createApp(): express.Express {
   app.use('/api/auth', authRoutes);
   app.use('/api/users/me/offer-reach', reachRouter);
   app.use('/api/users/me/points', pointsRouter);
+  app.use('/api/users/me/help', helpRouter);
+  app.use('/api/lost', lostRouter);
   app.use('/api/users', userRoutes);
   app.use('/api/pets', petRoutes);
   app.use('/api/invitations', invitationsRouter);

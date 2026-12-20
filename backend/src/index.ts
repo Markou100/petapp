@@ -6,6 +6,7 @@ import { startDispatcher } from './push/dispatcher';
 import { createFcmSender } from './push/fcm';
 import { purgeReportLocations } from './qr/collar';
 import { announceOffers } from './shops/announce';
+import { alertHelpers, purgeLostLocations } from './lost/alerts';
 
 let stopDispatcher: (() => void) | undefined;
 let server: ReturnType<ReturnType<typeof createApp>['listen']> | undefined;
@@ -25,6 +26,9 @@ async function start() {
     setInterval(() => purgeReportLocations(pool).catch((error) => console.error('Location clean-up failed:', error.message)), 3600_000).unref();
     // Offers that start today, or whose shop was just approved, are announced within minutes.
     setInterval(() => announceOffers(pool).catch((error) => console.error('Announcing offers failed:', error.message)), 5 * 60_000).unref();
+    // Missing pets: the alert area widens with time, and old locations are cleared.
+    setInterval(() => alertHelpers(pool).catch((error) => console.error('Alerting helpers failed:', error.message)), 5 * 60_000).unref();
+    setInterval(() => purgeLostLocations(pool).catch((error) => console.error('Location clean-up failed:', error.message)), 3600_000).unref();
     stopDispatcher = startDispatcher(pool, env.firebase ? createFcmSender(env.firebase) : null);
   } catch (error) {
     console.error('Failed to start server:', error);
