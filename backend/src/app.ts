@@ -15,6 +15,7 @@ import { adminShopsRouter, offersRouter, reachRouter, shopOffersRouter, shopsRou
 import notificationRoutes from './notifications/routes';
 import { adminPlacesRouter, checkinsRouter, listingsRouter, mapRouter, pointsRouter, publicPlacesRouter } from './places/routes';
 import { helpRouter, lostRouter, publicLostRouter } from './lost/routes';
+import { adminFoundPostsRouter, foundPostsRouter } from './lost/found-posts';
 import { apiRateLimit } from './middleware/rateLimit';
 import { env } from './config/env';
 import { sendError } from './http/errors';
@@ -44,6 +45,8 @@ export function createApp(): express.Express {
   app.use('/api/users/me/points', pointsRouter);
   app.use('/api/users/me/help', helpRouter);
   app.use('/api/lost', lostRouter);
+  app.use('/api/found-posts', foundPostsRouter);
+  app.use('/api/admin', adminFoundPostsRouter);
   app.use('/api/users', userRoutes);
   app.use('/api/pets', petRoutes);
   app.use('/api/invitations', invitationsRouter);

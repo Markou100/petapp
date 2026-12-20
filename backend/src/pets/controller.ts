@@ -10,7 +10,7 @@ import { todayInAthens } from '../http/dates';
 
 export const SPECIES = ['dog', 'cat', 'rabbit', 'bird', 'rodent', 'reptile', 'fish', 'other'];
 
-const FIELDS = ['name', 'species', 'breed', 'sex', 'colour', 'neutered', 'date_of_birth', 'weight_kg', 'microchip', 'notes', 'deceased_at'] as const;
+const FIELDS = ['name', 'species', 'breed', 'sex', 'colour', 'neutered', 'date_of_birth', 'weight_kg', 'microchip', 'notes', 'deceased_at', 'joined_on'] as const;
 const REQUIRED = ['name', 'species'];
 
 // What a client sees for a pet row.
@@ -51,7 +51,7 @@ function readFields(body: any): { error: string } | { values: Record<string, unk
       return { error: 'sex must be male or female' };
     } else if (field === 'microchip' && !/^[0-9]{15}$/.test(value)) {
       return { error: 'microchip must be exactly 15 digits' };
-    } else if (field === 'date_of_birth' || field === 'deceased_at') {
+    } else if (field === 'date_of_birth' || field === 'deceased_at' || field === 'joined_on') {
       if (!isRealDate(value)) return { error: `${field} must be a date (YYYY-MM-DD)` };
       if (value > todayInAthens()) return { error: `${field} cannot be in the future` };
     } else {

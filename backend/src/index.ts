@@ -7,6 +7,7 @@ import { createFcmSender } from './push/fcm';
 import { purgeReportLocations } from './qr/collar';
 import { announceOffers } from './shops/announce';
 import { alertHelpers, purgeLostLocations } from './lost/alerts';
+import { purgeFoundPosts } from './lost/found-posts';
 
 let stopDispatcher: (() => void) | undefined;
 let server: ReturnType<ReturnType<typeof createApp>['listen']> | undefined;
@@ -28,6 +29,7 @@ async function start() {
     setInterval(() => announceOffers(pool).catch((error) => console.error('Announcing offers failed:', error.message)), 5 * 60_000).unref();
     // Missing pets: the alert area widens with time, and old locations are cleared.
     setInterval(() => alertHelpers(pool).catch((error) => console.error('Alerting helpers failed:', error.message)), 5 * 60_000).unref();
+    setInterval(() => purgeFoundPosts(pool).catch((error) => console.error('Found-post clean-up failed:', error.message)), 3600_000).unref();
     setInterval(() => purgeLostLocations(pool).catch((error) => console.error('Location clean-up failed:', error.message)), 3600_000).unref();
     stopDispatcher = startDispatcher(pool, env.firebase ? createFcmSender(env.firebase) : null);
   } catch (error) {
