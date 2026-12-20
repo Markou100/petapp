@@ -126,7 +126,16 @@ class AuthProvider extends ChangeNotifier {
     return const JsonEncoder.withIndent('  ').convert(data);
   }
 
+  /// Run just before the session ends, while the server will still listen:
+  /// used to tell it to stop sending notifications to this phone.
+  static Future<void> Function()? beforeSignOut;
+
   Future<void> logout() async {
+    try {
+      await beforeSignOut?.call();
+    } catch (_) {
+      // Signing out must always work.
+    }
     await ApiClient.clearToken();
     _user = null;
     _isAuthenticated = false;

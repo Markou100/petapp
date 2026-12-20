@@ -1,7 +1,11 @@
 import { env } from './config/env';
 import { createApp } from './app';
 import { initializeRedis } from './config/redis';
+import { pool } from './config/db';
+import { startDispatcher } from './push/dispatcher';
+import { createFcmSender } from './push/fcm';
 
+let stopDispatcher: (() => void) | undefined;
 let server: ReturnType<ReturnType<typeof createApp>['listen']> | undefined;
 
 async function start() {
@@ -12,6 +16,10 @@ async function start() {
     server = createApp().listen(env.port, () => {
       console.log(`Server running on port ${env.port}`);
     });
+
+    // Sends queued notifications. Without Firebase settings they wait.
+    if (!env.firebase) console.log('Firebase is not configured; notifications wait in the queue and are dropped after two days');
+    stopDispatcher = startDispatcher(pool, env.firebase ? createFcmSender(env.firebase) : null);
   } catch (error) {
     console.error('Failed to start server:', error);
     process.exit(1);
@@ -27,6 +35,7 @@ process.on('unhandledRejection', (reason) => {
 
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
+  stopDispatcher?.();
   if (!server) process.exit(0);
   server.close(() => {
     console.log('Server closed');

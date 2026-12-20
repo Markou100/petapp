@@ -4,6 +4,7 @@ import { presentPet } from '../pets/controller';
 import { removeStoredFiles } from '../files/storage';
 import { timelineOfPets } from '../timeline/controller';
 import { remindersOfPets } from '../reminders/controller';
+import { readSettings } from '../push/devices';
 
 // Everything the app holds about one person, for them to download.
 export async function exportAccount(pool: Pool, userId: string) {
@@ -53,6 +54,9 @@ export async function exportAccount(pool: Pool, userId: string) {
       reminders: reminders.filter((reminder) => reminder.pet_id === pet.id),
     })),
     shared_with_me: sharedWithMe,
+    // The phones registered for notifications, without the addresses themselves.
+    devices: (await pool.query('SELECT platform, locale, created_at, last_seen_at FROM devices WHERE user_id = $1 ORDER BY created_at', [userId])).rows,
+    notification_settings: await readSettings(pool, userId),
     notifications,
   };
 }

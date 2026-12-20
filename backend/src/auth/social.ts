@@ -53,6 +53,7 @@ export async function signInWithIdentity(
                     email_verified_at = NOW(), updated_at = NOW() WHERE id = $1`,
             [existing.id]
           );
+          await client.query('DELETE FROM devices WHERE user_id = $1', [existing.id]);
           await client.query('UPDATE password_reset_codes SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [
             existing.id,
           ]);

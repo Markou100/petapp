@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { Pool } from 'pg';
 import { PetRole, withPetLocked } from './access';
 import { MAX_MEMBERS } from './members';
+import { notify } from '../push/notify';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I, which people confuse
 const CODE_LENGTH = 12;
@@ -107,6 +108,21 @@ export async function acceptInvitation(pool: Pool, userId: string, code: string)
       userId,
       invitation.id,
     ]);
+
+    // Tell the pet's owners that someone joined. Who it was is shown inside the app, not on
+    // a lock screen: a name is whatever its owner typed, and could be an email or a pretence.
+    const pet = (await client.query('SELECT name FROM pets WHERE id = $1', [invitation.pet_id])).rows[0].name as string;
+    const owners = await client.query(
+      "SELECT user_id FROM pet_members WHERE pet_id = $1 AND role = 'owner' AND user_id <> $2",
+      [invitation.pet_id, userId]
+    );
+    await notify(client, owners.rows.map((o) => o.user_id), {
+      kind: 'pet_shared',
+      title: { el: 'Κοινή χρήση κατοικιδίου', en: 'A pet is now shared' },
+      body: { el: `Κάποιος νέος μοιράζεται πλέον το κατοικίδιο ${pet}`, en: `Someone new now shares ${pet}` },
+      data: { pet_id: invitation.pet_id },
+    });
+
     await client.query('COMMIT');
     return { pet_id: invitation.pet_id, role: invitation.role };
   } catch (error) {
