@@ -473,5 +473,83 @@
   "scanAgain": "Scan another",
   "errTooFar": "You need to be at the place to check in",
   "errNoPosition": "This listing has no place on the map yet",
-  "errStickerUnknown": "That sticker is not in use"
+  "errStickerUnknown": "That sticker is not in use",
+  "lostTitle": "Lost pet",
+  "lostHint": "Mark as missing, see sightings",
+  "lostNotMissing": "{name} is not marked as missing.",
+  "@lostNotMissing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lostExplain": "Mark {name} as missing and people nearby who agreed to help are alerted with the photo. You get a link and a poster to share, and anyone who sees your pet can tell you through it.",
+  "@lostExplain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lostGov": "Remember to declare the loss on pet.gov.gr as well. The app cannot do that for you.",
+  "lostWhen": "Last seen",
+  "lostWhere": "The place used is where your phone is now.",
+  "lostDescription": "What helps recognise it (collar, marks, behaviour)",
+  "lostMark": "Mark as missing",
+  "lostNeedPlace": "The app needs your location to mark where the pet was last seen",
+  "lostMissingSince": "Missing since {time}",
+  "@lostMissingSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lostShare": "Share the link",
+  "lostShareText": "{name} is missing. If you see it, please tell us here: {url}",
+  "@lostShareText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "lostPoster": "Poster to print",
+  "lostSightings": "Sightings",
+  "lostNoSightings": "No sightings yet",
+  "lostNoMessage": "No message",
+  "lostSourceLink": "From the link",
+  "lostSourceCollar": "From the collar code",
+  "lostSourceApp": "From the app",
+  "lostFound": "Found",
+  "lostFoundConfirm": "Is {name} back home? The alert is withdrawn and those who helped are thanked.",
+  "@lostFoundConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lostFoundYes": "Yes, found",
+  "helpTitle": "Lost pets near you",
+  "helpSwitch": "Help find lost pets near me",
+  "helpSwitchHint": "You are alerted when a pet goes missing near where you are now. The place is saved and never shown to anyone.",
+  "helpNeedPlace": "The app needs your location to know what is near you",
+  "helpNone": "No pets are missing near you",
+  "helpSawIt": "I saw it",
+  "helpSawHint": "Where and when did you see it?",
+  "helpSendPlace": "Send where I am now",
+  "helpThanks": "Thank you. The owners have been told.",
+  "helpAway": "{km} km away",
+  "@helpAway": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  }
 }

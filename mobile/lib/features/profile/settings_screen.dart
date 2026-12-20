@@ -4,6 +4,7 @@ import 'package:petapp/l10n/app_localizations.dart';
 import '../../core/locale_provider.dart';
 import 'account_screen.dart';
 import 'notification_settings_screen.dart';
+import '../lost/nearby_lost_screen.dart';
 import '../../core/biometric_service.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -76,6 +77,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     context,
                     MaterialPageRoute(builder: (_) => const NotificationSettingsScreen()),
                   ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.volunteer_activism_outlined),
+                  title: Text(l10n.helpTitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NearbyLostScreen())),
                 ),
                 ListTile(
                   leading: const Icon(Icons.manage_accounts),
