@@ -244,7 +244,8 @@ export const reportFound = async (req: Request, res: Response) => {
     // While the pet is marked missing, this also counts among its sightings.
     await client.query(
       `INSERT INTO sightings (lost_report_id, source, message, contact, lat, lng)
-       SELECT r.id, 'collar', $2, $3, $4, $5 FROM lost_reports r WHERE r.pet_id = $1 AND r.found_at IS NULL`,
+       SELECT r.id, 'collar', $2, $3, $4, $5 FROM lost_reports r WHERE r.pet_id = $1 AND r.found_at IS NULL
+         AND (SELECT count(*) FROM sightings s WHERE s.lost_report_id = r.id AND s.created_at > NOW() - interval '1 day') < 50`,
       [link.petId, text(req.body?.message, MAX_MESSAGE), text(req.body?.contact, MAX_CONTACT), lat, lng]
     );
     const owners = await client.query("SELECT user_id FROM pet_members WHERE pet_id = $1 AND role = 'owner'", [link.petId]);

@@ -91,7 +91,7 @@ class _LostScreenState extends State<LostScreen> {
 
   Future<void> _pickWhen() async {
     final now = DateTime.now();
-    final day = await showDatePicker(context: context, initialDate: _lastSeen, firstDate: now.subtract(const Duration(days: 30)), lastDate: now);
+    final day = await showDatePicker(context: context, initialDate: _lastSeen, firstDate: now.subtract(const Duration(days: 59)), lastDate: now);
     if (day == null || !mounted) return;
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_lastSeen));
     if (time == null) return;

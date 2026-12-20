@@ -97,6 +97,11 @@ class _NearbyLostScreenState extends State<NearbyLostScreen> {
     if (send != true) return;
     try {
       final at = sendPlace ? await widget.locate() : null;
+      // A sighting has to say something or show somewhere.
+      if (controller.text.trim().isEmpty && at == null) {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.helpSawHint)));
+        return;
+      }
       await LostApi.sendSighting(pet.id, message: controller.text.trim(), at: at);
       messenger.showSnackBar(SnackBar(content: Text(l10n.helpThanks)));
     } catch (e) {

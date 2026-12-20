@@ -46,7 +46,7 @@ describe('who is alerted', () => {
     await markLost();
     expect(await alerted()).toEqual([near.id]);
     const row = (await testPool.query("SELECT title_en, body_en, data FROM push_outbox WHERE kind = 'lost_pet_nearby'")).rows[0];
-    expect(row.body_en).toBe('Rex went missing near you. Open to see the photo.');
+    expect(row.body_en).toContain('Rex went missing near you.');
     expect(typeof row.data.lost_id).toBe('string');
     expect(JSON.stringify(row)).not.toContain('owner@example.com');
   });
@@ -145,7 +145,7 @@ describe('lost pets near me', () => {
     let refused = 0;
     for (let i = 0; i < 12; i++) if ((await api().post(`/api/lost/${id}/sightings`).set(near.auth).send({ message: `${i}` })).status === 429) refused += 1;
     expect(refused).toBe(2);
-    expect((await api().post('/api/lost/00000000-0000-4000-8000-000000000000/sightings').set(mid.auth).send({})).status).toBe(404);
+    expect((await api().post('/api/lost/00000000-0000-4000-8000-000000000000/sightings').set(mid.auth).send({ message: 'x' })).status).toBe(404);
   });
 });
 

@@ -170,6 +170,7 @@ describe('marking the pet found', () => {
     expect(page.status).toBe(200);
     expect(page.text).toMatch(/found/i);
     expect(page.text).not.toContain('<form');
+    expect(page.text).not.toContain('/photo');
     expect((await sighting(token, { message: 'late' })).status).toBe(410);
     expect((await api().get(`/api/pets/${rex}/lost`).set(owner.auth)).body).toBeNull();
     expect((await api().post(`/api/pets/${rex}/lost/found`).set(owner.auth)).status).toBe(404);

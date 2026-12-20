@@ -45,3 +45,7 @@ CREATE TABLE lost_alerts (
 
 -- "Help find lost pets near me". Near is measured from the place the person saved.
 ALTER TABLE users ADD COLUMN help_nearby BOOLEAN NOT NULL DEFAULT FALSE;
+-- Kept apart from the place used for nearby offers: switching one on while travelling
+-- must not move the other.
+ALTER TABLE users ADD COLUMN help_lat DOUBLE PRECISION;
+ALTER TABLE users ADD COLUMN help_lng DOUBLE PRECISION;

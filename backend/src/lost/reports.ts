@@ -8,6 +8,7 @@ import { AccessError, PetRequest, sendAccessError, withPetLocked } from '../pets
 const MAX_DESCRIPTION = 1000;
 // Marking a pet missing is for now, not for recording something from long ago.
 const MAX_AGE_DAYS = 60;
+const MAX_REPORTS_PER_WEEK = 3;
 
 interface Queryable {
   query: (text: string, params?: unknown[]) => Promise<{ rows: any[] }>;
@@ -50,12 +51,19 @@ export const markLost = async (req: PetRequest, res: Response) => {
     const created = await withPetLocked(pool, req.petId!, req.userId!, 'manage', async (client) => {
       // The pet is held, so two owners marking it at once still make one report.
       if (await openReport(client, req.petId!)) return false;
+      const pet = (await client.query('SELECT deceased_at FROM pets WHERE id = $1', [req.petId])).rows[0];
+      if (pet?.deceased_at) return 'deceased' as const;
+      // Each new report alerts people nearby: a pet is not marked missing over and over.
+      const recent = await client.query("SELECT count(*)::int AS n FROM lost_reports WHERE pet_id = $1 AND created_at > NOW() - interval '7 days'", [req.petId]);
+      if (recent.rows[0].n >= MAX_REPORTS_PER_WEEK) return 'limit' as const;
       await client.query(
         'INSERT INTO lost_reports (pet_id, created_by, token, last_seen_at, lat, lng, description) VALUES ($1, $2, $3, $4, $5, $6, $7)',
         [req.petId, req.userId, crypto.randomBytes(16).toString('base64url'), when, lat, lng, typeof description === 'string' ? description.trim() || null : null]
       );
       return true;
     });
+    if (created === 'deceased') return sendError(res, 400, 'validation_failed', 'This pet is marked as passed away');
+    if (created === 'limit') return sendError(res, 429, 'rate_limited', 'This pet was marked missing several times this week. Please contact us if it is missing again.');
     // Helpers nearby hear at once.
     if (created) await afterLost().catch((error) => console.error('Alerting helpers failed:', (error as Error).message));
     res.status(created ? 201 : 200).json(await openReport(pool, req.petId!));

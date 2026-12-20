@@ -20,6 +20,7 @@ const TEXT: Record<Lang, Record<string, string>> = {
     saw: 'Το είδα', message: 'Πού και πότε το είδατε (προαιρετικό)', contact: 'Πώς να επικοινωνήσουν μαζί σας (προαιρετικό)',
     location: 'Να σταλεί και η τοποθεσία μου', thanksTitle: 'Ευχαριστούμε!', thanks: 'Οι ιδιοκτήτες ειδοποιήθηκαν.',
     busy: 'Έχουν ήδη σταλεί πολλές αναφορές σήμερα. Οι ιδιοκτήτες έχουν ειδοποιηθεί.',
+    empty: 'Γράψτε πού ή πότε το είδατε, ή στείλτε την τοποθεσία σας.', back: 'Πίσω',
     scan: 'Αν το δείτε, σαρώστε τον κωδικό ή ανοίξτε τον σύνδεσμο και πείτε το στους ιδιοκτήτες.',
   },
   en: {
@@ -28,6 +29,7 @@ const TEXT: Record<Lang, Record<string, string>> = {
     saw: 'I saw this pet', message: 'Where and when you saw it (optional)', contact: 'How they can reach you (optional)',
     location: 'Send my location too', thanksTitle: 'Thank you!', thanks: 'The owners have been told.',
     busy: 'Many reports have already been sent today. The owners have been told.',
+    empty: 'Please say where or when you saw the pet, or send your location.', back: 'Back',
     scan: 'If you see this pet, scan the code or open the link and tell the owners.',
   },
 };
@@ -49,9 +51,10 @@ async function reportOfToken(token: string): Promise<any | null> {
 const athens = (at: Date, lang: Lang) =>
   new Intl.DateTimeFormat(lang === 'el' ? 'el-GR' : 'en-GB', { timeZone: 'Europe/Athens', dateStyle: 'long', timeStyle: 'short' }).format(at);
 
-// The spot, rounded to about a hundred metres: enough to search around, not a doorstep.
+// The area, rounded to about a kilometre: enough to know where to look, never a doorstep.
+// An owner often marks the pet missing from home.
 const spot = (report: any) =>
-  report.lat === null ? null : `https://www.google.com/maps/search/?api=1&query=${Number(report.lat).toFixed(3)},${Number(report.lng).toFixed(3)}`;
+  report.lat === null ? null : `https://www.google.com/maps/search/?api=1&query=${Number(report.lat).toFixed(2)},${Number(report.lng).toFixed(2)}`;
 
 function facts(report: any, lang: Lang): string {
   const t = TEXT[lang];
@@ -73,12 +76,12 @@ export const lostPage = async (req: Request, res: Response) => {
   const lang = pickLanguage(req);
   const t = TEXT[lang];
   const e = escapeHtml;
-  const photo = report.photo_file_id ? `<img class="pet" src="/l/${e(token)}/photo" alt="">` : '';
-
+  // Once the pet is home the link shows no picture: the photo may change, and the search is over.
   if (report.found_at) {
-    return sendPage(res, 200, lang, `${report.name} — ${t.found}`, `${photo}<h1>${e(report.name)}: ${e(t.found)}</h1><p>${e(t.foundBody)}</p>`);
+    return sendPage(res, 200, lang, `${report.name} — ${t.found}`, `<h1>${e(report.name)}: ${e(t.found)}</h1><p>${e(t.foundBody)}</p>`);
   }
 
+  const photo = report.photo_file_id ? `<img class="pet" src="/l/${e(token)}/photo" alt="">` : '';
   sendPage(
     res,
     200,
@@ -124,7 +127,7 @@ export const lostPoster = async (req: Request, res: Response) => {
 
 export const lostPhoto = async (req: Request, res: Response) => {
   const report = await reportOfToken(String(req.params.token));
-  if (!report) return res.status(404).end();
+  if (!report || report.found_at) return res.status(404).end();
   await sendPetPhoto(res, report.pet_id);
 };
 
@@ -166,7 +169,12 @@ export async function addSighting(
   source: 'link' | 'app',
   userId: string | null,
   fields: { message?: unknown; contact?: unknown; lat?: unknown; lng?: unknown }
-): Promise<'ok' | 'closed' | 'busy'> {
+): Promise<'ok' | 'closed' | 'busy' | 'empty'> {
+  // A sighting has to say something or show somewhere: an empty one only alarms the owners.
+  const place = coordinates(fields.lat, fields.lng);
+  const message = clean(fields.message, MAX_MESSAGE);
+  if (!message && place.lat === null) return 'empty';
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -185,10 +193,9 @@ export async function addSighting(
       await client.query('ROLLBACK');
       return 'busy';
     }
-    const place = coordinates(fields.lat, fields.lng);
     const made = await client.query(
       'INSERT INTO sightings (lost_report_id, source, user_id, message, contact, lat, lng) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
-      [reportId, source, userId, clean(fields.message, MAX_MESSAGE), clean(fields.contact, MAX_CONTACT), place.lat, place.lng]
+      [reportId, source, userId, message, clean(fields.contact, MAX_CONTACT), place.lat, place.lng]
     );
     const owners = await client.query("SELECT user_id FROM pet_members WHERE pet_id = $1 AND role = 'owner'", [report.pet_id]);
     // What was written is read inside the app, not on a lock screen.
@@ -215,6 +222,7 @@ export const reportSighting = async (req: Request, res: Response) => {
   const lang = pickLanguage(req);
   const t = TEXT[lang];
   const outcome = report.found_at ? 'closed' : await addSighting(report.id, 'link', null, req.body ?? {});
+  if (outcome === 'empty') return sendPage(res, 400, lang, t.empty, `<h1>${escapeHtml(t.empty)}</h1><p><a href="/l/${escapeHtml(String(req.params.token))}">${escapeHtml(t.back)}</a></p>`);
   if (outcome === 'closed') return sendPage(res, 410, lang, t.found, `<h1>${escapeHtml(t.found)}</h1><p>${escapeHtml(t.foundBody)}</p>`);
   if (outcome === 'busy') return sendPage(res, 429, lang, t.busy, `<h1>${escapeHtml(t.busy)}</h1>`);
   sendPage(res, 200, lang, t.thanksTitle, `<h1>${escapeHtml(t.thanksTitle)}</h1><p>${escapeHtml(t.thanks)}</p>`);
