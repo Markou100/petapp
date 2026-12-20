@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { Pool } from 'pg';
 import { PetRole, withPetLocked } from './access';
 import { MAX_MEMBERS } from './members';
+import { notify } from '../push/notify';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I, which people confuse
 const CODE_LENGTH = 12;
@@ -107,6 +108,28 @@ export async function acceptInvitation(pool: Pool, userId: string, code: string)
       userId,
       invitation.id,
     ]);
+
+    // Tell the pet's owners who joined. The name they chose is used, never the email address.
+    const about = await client.query(
+      'SELECT (SELECT name FROM pets WHERE id = $1) AS pet, (SELECT name FROM users WHERE id = $2) AS person',
+      [invitation.pet_id, userId]
+    );
+    const pet = about.rows[0].pet as string;
+    const person = ((about.rows[0].person as string | null) ?? '').trim();
+    const owners = await client.query(
+      "SELECT user_id FROM pet_members WHERE pet_id = $1 AND role = 'owner' AND user_id <> $2",
+      [invitation.pet_id, userId]
+    );
+    await notify(client, owners.rows.map((o) => o.user_id), {
+      kind: 'pet_shared',
+      title: { el: 'Κοινή χρήση κατοικιδίου', en: 'A pet is now shared' },
+      body: {
+        el: person ? `Ο χρήστης ${person} μοιράζεται πλέον το κατοικίδιο ${pet}` : `Κάποιος μοιράζεται πλέον το κατοικίδιο ${pet}`,
+        en: `${person || 'Someone'} now shares ${pet}`,
+      },
+      data: { pet_id: invitation.pet_id },
+    });
+
     await client.query('COMMIT');
     return { pet_id: invitation.pet_id, role: invitation.role };
   } catch (error) {

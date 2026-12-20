@@ -6,6 +6,7 @@ import { todayInAthens } from '../http/dates';
 import { isRealDate } from '../middleware/validate';
 import { AccessError, PetRequest, petRole, sendAccessError, withPetLocked } from '../pets/access';
 import { addDays, foodDates, nextAfterDone, RepeatKind } from './schedule';
+import { notify } from '../push/notify';
 
 export const REMINDER_TYPES = ['food', 'medication', 'flea_tick', 'deworming', 'grooming', 'vaccination', 'custom'];
 const REPEAT_KINDS = ['none', 'daily', 'weekly', 'monthly', 'every_n_days'];
@@ -203,6 +204,18 @@ function readReminder(body: any, current?: any): { error: string } | { values: R
   return { values };
 }
 
+// Quietly tells everyone else who shares the pet that its reminders changed, so their
+// phones refresh and reschedule. It says which pet and nothing about the reminder.
+async function tellOthers(client: PoolClient, petId: string, actorId: string): Promise<void> {
+  const others = await client.query('SELECT user_id FROM pet_members WHERE pet_id = $1 AND user_id <> $2', [petId, actorId]);
+  await notify(client, others.rows.map((o) => o.user_id), {
+    kind: 'reminders_changed',
+    title: { el: '', en: '' },
+    body: { el: '', en: '' },
+    data: { pet_id: petId },
+  });
+}
+
 function handled(res: Response, error: unknown): boolean {
   if (error instanceof AccessError) {
     sendAccessError(res, error);
@@ -246,6 +259,7 @@ export const createReminder = async (req: PetRequest, res: Response) => {
          VALUES ($1, $2, ${columns.map((_, i) => `$${i + 3}`).join(', ')}) RETURNING *`,
         [req.petId, req.userId, ...columns.map((c) => read.values[c])]
       );
+      await tellOthers(client, req.petId!, req.userId!);
       return created.rows[0];
     });
     res.status(201).json(presentReminder(row));
@@ -270,6 +284,7 @@ export const updateReminder = async (req: PetRequest, res: Response) => {
            WHERE id = $${columns.length + 1}`,
           [...columns.map((c) => read.values[c]), current.id]
         );
+        await tellOthers(client, req.petId!, req.userId!);
       }
       return { row: await loadReminder(client, current.id) };
     });
@@ -289,6 +304,7 @@ export const deleteReminder = async (req: PetRequest, res: Response) => {
       if (!current) return 'missing';
       if (current.source_entry_id) return 'linked';
       await client.query('DELETE FROM reminders WHERE id = $1', [req.params.id]);
+      await tellOthers(client, req.petId!, req.userId!);
       return 'deleted';
     });
     if (outcome === 'missing') return sendError(res, 404, 'not_found', 'Not found');
@@ -360,6 +376,7 @@ export const markDone = async (req: PetRequest, res: Response) => {
       if (reminder.next_due_on !== dueOn) return { stale: reminder };
 
       await completeReminder(client, reminder, req.userId!, todayInAthens());
+      await tellOthers(client, req.petId!, req.userId!);
       return { row: await loadReminder(client, reminder.id) };
     });
 
