@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -146,7 +147,8 @@ class _ReminderFormScreenState extends State<ReminderFormScreen> {
         final changes = reminderChanges(widget.reminder!, body);
         if (changes.isNotEmpty) await RemindersApi.update(widget.reminder!.id, changes);
       }
-      await store.load();
+      // Saved: the form closes at once and the list catches up behind it.
+      unawaited(store.load());
       if (mounted) popIfCurrent(context);
     });
   }
@@ -155,7 +157,7 @@ class _ReminderFormScreenState extends State<ReminderFormScreen> {
     final store = context.read<RemindersStore>();
     await _run(() async {
       await RemindersApi.delete(widget.reminder!.id);
-      await store.load();
+      unawaited(store.load());
       if (mounted) popIfCurrent(context);
     });
   }

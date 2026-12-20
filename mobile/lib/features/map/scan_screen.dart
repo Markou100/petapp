@@ -27,7 +27,7 @@ class ScanScreen extends StatefulWidget {
   /// The camera view; replaced in tests. It calls back with whatever text it reads.
   final Widget Function(void Function(String code) onCode) scannerBuilder;
 
-  const ScanScreen({super.key, this.locate = phonePlace, this.scannerBuilder = _cameraScanner});
+  const ScanScreen({super.key, this.locate = freshPhonePlace, this.scannerBuilder = _cameraScanner});
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
@@ -38,6 +38,9 @@ class _ScanScreenState extends State<ScanScreen> {
   CheckinResult? _result;
   String? _problem;
   bool _asked = false;
+
+  /// Asked for as the screen opens, so it is usually known by the time a sticker is read.
+  late Future<Place?> _place = widget.locate();
 
   /// The camera reports the same sticker many times a second; only the first counts.
   Future<void> _onCode(String scanned) async {
@@ -52,7 +55,8 @@ class _ScanScreenState extends State<ScanScreen> {
         setState(() => _problem = l10n.scanNotSticker);
         return;
       }
-      final at = await widget.locate();
+      // If the first ask found nothing (permission just granted, say), ask once more.
+      final at = await _place ?? await (_place = widget.locate());
       if (at == null) {
         if (mounted) setState(() => _problem = l10n.scanNeedLocation);
         return;

@@ -44,15 +44,19 @@ class _WishListScreenState extends State<WishListScreen> {
     }
   }
 
-  Future<void> _run(Future<void> Function() action) async {
+  /// Runs a change and reloads. Returns whether it worked.
+  Future<bool> _run(Future<void> Function() action) async {
+    if (_busy) return false;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
       await action();
       await _load();
+      return true;
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l10n, e))));
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -61,8 +65,9 @@ class _WishListScreenState extends State<WishListScreen> {
   Future<void> _add() async {
     final text = _text.text.trim();
     if (text.isEmpty) return;
-    await _run(() => OffersApi.addWish(widget.petId, _kind, text));
-    if (mounted) _text.clear();
+    // What was typed is cleared only once it is saved: a failure must not lose it.
+    final added = await _run(() => OffersApi.addWish(widget.petId, _kind, text));
+    if (added && mounted) _text.clear();
   }
 
   String _kindName(AppLocalizations l10n, String kind) {

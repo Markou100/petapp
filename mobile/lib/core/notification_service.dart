@@ -30,8 +30,14 @@ class NotificationService {
 
   /// Sets up notifications. Safe to call again, for example after the language changes,
   /// so the buttons are named in the new language.
+  static bool _zonesLoaded = false;
+
   static Future<void> init() async {
-    tz_data.initializeTimeZones();
+    // Loaded once: it is sizeable, and a change of language does not need it again.
+    if (!_zonesLoaded) {
+      tz_data.initializeTimeZones();
+      _zonesLoaded = true;
+    }
 
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     final ios = DarwinInitializationSettings(

@@ -120,17 +120,21 @@ class _TimelineScreenState extends State<TimelineScreen> {
     } else {
       body = RefreshIndicator(
         onRefresh: _load,
-        child: ListView(
+        // Rows are built as they scroll into view: a record can run to hundreds of entries.
+        child: ListView.builder(
           padding: const EdgeInsets.only(bottom: 96),
-          children: [
-            if (_filter == 'weight') WeightChart(points: weights),
-            if (shown.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(32),
-                child: Center(child: Text(l10n.noEntriesYet)),
-              ),
-            for (final entry in shown) tile(entry),
-          ],
+          itemCount: shown.length + 1,
+          itemBuilder: (context, index) {
+            if (index > 0) return tile(shown[index - 1]);
+            return Column(mainAxisSize: MainAxisSize.min, children: [
+              if (_filter == 'weight') WeightChart(points: weights),
+              if (shown.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Center(child: Text(l10n.noEntriesYet)),
+                ),
+            ]);
+          },
         ),
       );
     }

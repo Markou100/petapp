@@ -32,8 +32,8 @@ class _OffersScreenState extends State<OffersScreen> {
 
   Future<void> _load() async {
     try {
-      final reach = await OffersApi.reach();
-      final offers = await OffersApi.offers();
+      // Asked for together, not one after the other.
+      final (reach, offers) = await (OffersApi.reach(), OffersApi.offers()).wait;
       if (mounted) {
         setState(() {
           _reach = reach;
