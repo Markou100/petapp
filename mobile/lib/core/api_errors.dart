@@ -43,6 +43,8 @@ String errorText(AppLocalizations l10n, Object error) {
       return l10n.errFileRejected;
     case 'file_too_large':
       return l10n.errFileTooLarge;
+    case 'already_done':
+      return l10n.errAlreadyDone;
     default:
       return l10n.errGeneric(error.statusCode);
   }

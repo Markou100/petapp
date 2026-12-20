@@ -254,7 +254,7 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
             leading: const Icon(Icons.notifications_outlined),
             title: Text(l10n.reminders),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(RemindersScreen(petId: _pet.id)),
+            onTap: () => _open(RemindersScreen(pet: _pet)),
           ),
           const Divider(),
           if (_pet.isOwner) ...[

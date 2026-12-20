@@ -103,8 +103,6 @@
   "passedAway": "Passed away",
   "passedAwayDate": "Date",
   "sharedWithYou": "Shared with you",
-  "vaccinations": "Vaccinations",
-  "medicalHistory": "Medical history",
   "reminders": "Reminders",
   "deletePet": "Delete pet",
   "changePhoto": "Change photo",
@@ -219,6 +217,62 @@
     "placeholders": {
       "weight": {
         "type": "String"
+      }
+    }
+  },
+  "remOverdue": "Overdue",
+  "remToday": "Today",
+  "remUpcoming": "Coming up",
+  "remNone": "No reminders yet.",
+  "remNothingComing": "Nothing coming up.",
+  "remAdd": "Add reminder",
+  "remEdit": "Edit reminder",
+  "remTypeFood": "Food",
+  "remTypeMedication": "Medication",
+  "remTypeFleaTick": "Flea and tick",
+  "remTypeDeworming": "Deworming",
+  "remTypeGrooming": "Grooming",
+  "remTypeVaccination": "Vaccination",
+  "remTypeCustom": "Other",
+  "remDone": "Done",
+  "remNewBag": "New bag opened",
+  "remFirstDate": "Date",
+  "remTime": "Time",
+  "remRepeat": "Repeats",
+  "remRepeatNone": "Does not repeat",
+  "remRepeatDaily": "Every day",
+  "remRepeatWeekly": "Every week",
+  "remRepeatMonthly": "Every month",
+  "remRepeatEveryN": "Every few days",
+  "remRepeatDays": "How many days",
+  "remRepeatDaysInvalid": "A number of days from 1 to 365",
+  "remBagKg": "Bag size (kg)",
+  "remPortionGrams": "Daily portion (grams)",
+  "remDaysBefore": "Remind me this many days before it runs out",
+  "remBagInvalid": "The bag size is a number of kilograms, up to 100",
+  "remPortionInvalid": "The portion is a whole number of grams",
+  "remPortionAboveBag": "The daily portion cannot be more than the bag holds",
+  "remLinkedHint": "This reminder follows an entry on the timeline. Change its date there.",
+  "remDelete": "Delete reminder",
+  "remChoosePet": "Which pet?",
+  "remSeeAll": "See all",
+  "remSnooze": "Snooze 1 hour",
+  "homeYourPets": "Your pets",
+  "homeNoPets": "Add your first pet to get started.",
+  "errAlreadyDone": "Someone already marked this done",
+  "remRunsOutOn": "Runs out on {date}",
+  "@remRunsOutOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "remEveryNDays": "Every {days} days",
+  "@remEveryNDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
       }
     }
   }

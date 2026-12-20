@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/notification_service.dart';
+import '../reminders/reminders_store.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 import '../home/home_screen.dart';
 import '../map/map_screen.dart';
@@ -11,8 +14,28 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Ask once, where it makes sense: the person is signed in and about to see reminders.
+    NotificationService.requestPermissions();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Someone else may have marked a shared reminder done while the app was in the background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) context.read<RemindersStore>().load();
+  }
 
   final _screens = const [
     HomeScreen(),

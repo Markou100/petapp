@@ -7,6 +7,8 @@ import 'core/biometric_service.dart';
 import 'core/lock_gate.dart';
 import 'core/notification_service.dart';
 import 'core/locale_provider.dart';
+import 'features/reminders/notification_plan.dart';
+import 'features/reminders/reminders_store.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 
 void main() async {
@@ -14,13 +16,34 @@ void main() async {
   await NotificationService.init();
   final localeProvider = LocaleProvider();
   await localeProvider.load();
-  runApp(MyApp(localeProvider: localeProvider));
+
+  // One list of reminders for the whole app. Whenever it loads, the phone's
+  // notifications are rescheduled from it.
+  final reminders = RemindersStore(schedule: NotificationService.sync);
+
+  // A button pressed on a notification: "Done" tells the server, "Snooze" stays on this phone.
+  NotificationService.onAction = (actionId, payload) => handleNotificationAction(
+        actionId: actionId,
+        payload: payload,
+        markDone: (id, dueOn) async {
+          try {
+            await reminders.markDoneById(id, dueOn);
+          } catch (_) {
+            // The reminder stays due; the app shows it when opened.
+          }
+        },
+        snooze: NotificationService.snooze,
+      );
+
+  runApp(MyApp(localeProvider: localeProvider, reminders: reminders));
+  NotificationService.deliverLaunchAction();
 }
 
 class MyApp extends StatelessWidget {
   final LocaleProvider localeProvider;
+  final RemindersStore reminders;
 
-  const MyApp({super.key, required this.localeProvider});
+  const MyApp({super.key, required this.localeProvider, required this.reminders});
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +51,7 @@ class MyApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider.value(value: localeProvider),
+        ChangeNotifierProvider.value(value: reminders),
       ],
       child: Consumer<LocaleProvider>(
         builder: (context, locale, _) => MaterialApp(
@@ -72,6 +96,9 @@ class AuthWrapper extends StatelessWidget {
         }
 
         if (!auth.isAuthenticated) {
+          // Signed out: this phone must stop raising the previous person's reminders.
+          final reminders = context.read<RemindersStore>();
+          WidgetsBinding.instance.addPostFrameCallback((_) => reminders.clear());
           return const LoginScreen();
         }
 

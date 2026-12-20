@@ -1,26 +1,63 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
+import '../features/reminders/notification_plan.dart';
+
+/// What the notification's buttons are called, in the app's language.
+class NotificationLabels {
+  final String done;
+  final String snooze;
+  final String channel;
+
+  const NotificationLabels({required this.done, required this.snooze, required this.channel});
+}
+
+/// Raises reminders on the phone itself, so they fire with no connection.
 class NotificationService {
   static final _notifications = FlutterLocalNotificationsPlugin();
+  static const _category = 'reminder';
+
+  /// Called when the owner presses a button on a notification, or taps it.
+  static Future<void> Function(String? actionId, String? payload)? onAction;
+
+  static NotificationLabels labels = const NotificationLabels(done: 'Done', snooze: 'Snooze 1 hour', channel: 'Reminders');
 
   static Future<void> init() async {
     tz_data.initializeTimeZones();
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+    final ios = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+      notificationCategories: [
+        DarwinNotificationCategory(
+          _category,
+          actions: [
+            // Both open the app: marking done talks to the server.
+            DarwinNotificationAction.plain('done', labels.done, options: {DarwinNotificationActionOption.foreground}),
+            DarwinNotificationAction.plain('snooze', labels.snooze, options: {DarwinNotificationActionOption.foreground}),
+          ],
+        ),
+      ],
     );
 
-    const settings = InitializationSettings(
-      android: androidSettings,
-      iOS: iosSettings,
+    await _notifications.initialize(
+      InitializationSettings(android: android, iOS: ios),
+      onDidReceiveNotificationResponse: (response) {
+        onAction?.call(response.actionId, response.payload);
+      },
     );
+  }
 
-    await _notifications.initialize(settings);
+  /// If the app was opened by a notification's button, hands that press to [onAction].
+  static Future<void> deliverLaunchAction() async {
+    final launch = await _notifications.getNotificationAppLaunchDetails();
+    final response = launch?.notificationResponse;
+    if (launch?.didNotificationLaunchApp == true && response != null) {
+      await onAction?.call(response.actionId, response.payload);
+    }
   }
 
   static Future<void> requestPermissions() async {
@@ -33,41 +70,60 @@ class NotificationService {
         ?.requestNotificationsPermission();
   }
 
-  static Future<void> scheduleReminder({
-    required int id,
-    required String title,
-    required String body,
-    required DateTime scheduledDate,
-  }) async {
-    await _notifications.zonedSchedule(
-      id,
-      title,
-      body,
-      tz.TZDateTime.from(scheduledDate, tz.local),
-      const NotificationDetails(
+  static NotificationDetails get _details => NotificationDetails(
         android: AndroidNotificationDetails(
           'reminders',
-          'Reminders',
-          channelDescription: 'Pet reminders and vaccination alerts',
+          labels.channel,
           importance: Importance.high,
           priority: Priority.high,
+          actions: [
+            AndroidNotificationAction('done', labels.done, showsUserInterface: true),
+            AndroidNotificationAction('snooze', labels.snooze, showsUserInterface: true),
+          ],
         ),
-        iOS: DarwinNotificationDetails(
+        iOS: const DarwinNotificationDetails(
           presentAlert: true,
           presentBadge: true,
           presentSound: true,
+          categoryIdentifier: _category,
         ),
-      ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      );
+
+  static Future<void> _scheduleOne(int id, String title, String body, DateTime when, String payload) {
+    // `when` is a moment in the phone's own time; converting through UTC keeps it that moment
+    // whatever time zone the scheduling library assumes.
+    return _notifications.zonedSchedule(
+      id,
+      title,
+      body,
+      tz.TZDateTime.from(when.toUtc(), tz.UTC),
+      _details,
+      payload: payload,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
     );
   }
 
-  static Future<void> cancelReminder(int id) async {
-    await _notifications.cancel(id);
+  /// Replaces everything scheduled with [plan].
+  static Future<void> sync(List<PlannedNotification> plan) async {
+    await _notifications.cancelAll();
+    for (final item in plan) {
+      await _scheduleOne(item.id, item.title, item.body, item.when, item.payload);
+    }
   }
 
-  static Future<void> cancelAllReminders() async {
-    await _notifications.cancelAll();
+  /// Raises the same notification again in an hour. Only on this phone.
+  static Future<void> snooze(String payload, {String title = 'PetApp'}) async {
+    final parsed = parsePayload(payload);
+    if (parsed == null) return;
+    await _scheduleOne(
+      notificationIdFor(parsed.$1),
+      title,
+      '',
+      DateTime.now().add(const Duration(hours: 1)),
+      payload,
+    );
   }
+
+  static Future<void> cancelAll() => _notifications.cancelAll();
 }
