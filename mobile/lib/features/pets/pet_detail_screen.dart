@@ -14,6 +14,7 @@ import '../reminders/reminders_screen.dart';
 import 'add_pet_screen.dart';
 import 'pet_model.dart';
 import 'sharing_api.dart';
+import '../offers/wish_list_screen.dart';
 import '../qr/collar_code_screen.dart';
 import '../qr/vet_code_screen.dart';
 import 'sharing_screen.dart';
@@ -267,6 +268,13 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _open(VetCodeScreen(petId: _pet.id, petName: _pet.name)),
             ),
+          ListTile(
+            leading: const Icon(Icons.favorite_border),
+            title: Text(l10n.wishList),
+            subtitle: Text(l10n.wishListHint),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(WishListScreen(petId: _pet.id, petName: _pet.name, isOwner: _pet.isOwner)),
+          ),
           ListTile(
             leading: const Icon(Icons.qr_code_2),
             title: Text(l10n.collarCode),

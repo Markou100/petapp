@@ -5,6 +5,7 @@ import '../../core/push_service.dart';
 import '../reminders/reminders_store.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 import '../home/home_screen.dart';
+import '../offers/offers_screen.dart';
 import '../map/map_screen.dart';
 import '../profile/profile_screen.dart';
 
@@ -43,6 +44,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
   final _screens = const [
     HomeScreen(),
     MapScreen(),
+    OffersScreen(),
     ProfileScreen(),
   ];
 
@@ -64,6 +66,11 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
             icon: const Icon(Icons.map_outlined),
             selectedIcon: const Icon(Icons.map),
             label: l10n.navMap,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.local_offer_outlined),
+            selectedIcon: const Icon(Icons.local_offer),
+            label: l10n.navOffers,
           ),
           NavigationDestination(
             icon: const Icon(Icons.person_outline),
