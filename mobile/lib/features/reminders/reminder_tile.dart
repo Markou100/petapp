@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 
+import '../../core/app_icon.dart';
+import '../../core/app_theme.dart';
 import 'reminder_models.dart';
 
 /// One reminder in a list: what, for which pet, when, and a button to mark it done.
@@ -37,22 +39,49 @@ class ReminderTile extends StatelessWidget {
       if (repeat != null) repeat,
     ];
 
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: overdue ? theme.colorScheme.errorContainer : theme.colorScheme.secondaryContainer,
-        child: Icon(
-          reminderTypeIcon(reminder.type),
-          color: overdue ? theme.colorScheme.onErrorContainer : theme.colorScheme.onSecondaryContainer,
+    final look = lookOf(reminder.type);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 5, 16, 5),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            child: Row(
+              children: [
+                IconBadge(look.icon, tint: overdue ? AppColors.tintRed : look.tint),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(reminder.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 2),
+                      Text(lines.join('\n'), style: theme.textTheme.bodySmall?.copyWith(color: overdue ? theme.colorScheme.error : null)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // Large, and on the side the thumb reaches.
+                SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: IconButton.outlined(
+                    icon: const Icon(Icons.check_circle_outline),
+                    iconSize: 26,
+                    color: AppColors.green,
+                    style: IconButton.styleFrom(side: const BorderSide(color: AppColors.green, width: 2)),
+                    tooltip: reminder.type == 'food' ? l10n.remNewBag : l10n.remDone,
+                    onPressed: onDone,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-      ),
-      title: Text(reminder.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(lines.join('\n')),
-      isThreeLine: lines.length > 1,
-      onTap: onTap,
-      trailing: IconButton(
-        icon: const Icon(Icons.check_circle_outline),
-        tooltip: reminder.type == 'food' ? l10n.remNewBag : l10n.remDone,
-        onPressed: onDone,
       ),
     );
   }

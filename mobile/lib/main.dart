@@ -10,6 +10,7 @@ import 'core/locale_provider.dart';
 import 'features/reminders/notification_plan.dart';
 import 'features/reminders/reminders_store.dart';
 import 'core/api_client.dart';
+import 'core/app_theme.dart';
 import 'core/push_service.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 
@@ -86,10 +87,7 @@ class MyApp extends StatelessWidget {
           locale: locale.locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-            useMaterial3: true,
-          ),
+          theme: appTheme(),
           // The lock sits above the navigator so it covers every screen, not only the first.
           builder: (context, child) {
             final auth = context.watch<AuthProvider>();

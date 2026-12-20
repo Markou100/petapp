@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 
 import '../../core/api_errors.dart';
+import '../../core/app_theme.dart';
 import '../../core/location.dart';
 
 export '../../core/location.dart' show Place, phonePlace;
@@ -103,7 +104,11 @@ class _OffersScreenState extends State<OffersScreen> {
                 Card(
                   margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: ListTile(
-                    leading: Text(offer.discount, style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.bold)),
+                    leading: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(color: AppColors.tintYellow, borderRadius: BorderRadius.circular(14)),
+                      child: Text(offer.discount, style: theme.textTheme.titleMedium?.copyWith(color: AppColors.amber, fontWeight: FontWeight.w800)),
+                    ),
                     title: Text(offer.title),
                     subtitle: Text([
                       [offer.shop.name, if (offer.shop.city != null) offer.shop.city!].join(', '),

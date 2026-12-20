@@ -6,6 +6,8 @@ import 'package:petapp/l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_errors.dart';
+import '../../core/app_icon.dart';
+import '../../core/app_theme.dart';
 import '../../core/config.dart';
 import '../../core/location.dart';
 import 'places_api.dart';
@@ -135,6 +137,21 @@ class _MapScreenState extends State<MapScreen> {
     }
     _sortedFor = key;
     return _sorted = all;
+  }
+
+  /// The picture for a kind of listing.
+  String _picture(Listing listing) {
+    if (!listing.isPlace) return 'shop';
+    switch (listing.kind) {
+      case 'cafe':
+        return 'coffee';
+      case 'bar':
+        return 'cocktail';
+      case 'restaurant':
+        return 'food';
+      default:
+        return 'pin';
+    }
   }
 
   String _kind(AppLocalizations l10n, Listing listing) {
@@ -283,7 +300,7 @@ class _MapScreenState extends State<MapScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                   child: Row(children: [
-                    Icon(Icons.stars, color: theme.colorScheme.primary, size: 20),
+                    const AppIcon('star', size: 22),
                     const SizedBox(width: 6),
                     Expanded(child: Text(l10n.mapPoints(_points.total, _points.visits))),
                   ]),
@@ -311,7 +328,7 @@ class _MapScreenState extends State<MapScreen> {
                               final listing = shown[index];
                               final metres = here == null ? null : listing.metresFrom(here);
                               return ListTile(
-                                leading: Icon(listing.isPlace ? Icons.local_cafe_outlined : Icons.storefront_outlined, color: theme.colorScheme.primary),
+                                leading: IconBadge(_picture(listing), tint: listing.isPlace ? AppColors.tintYellow : AppColors.tintPeach, size: 48),
                                 title: Text(listing.name),
                                 subtitle: Text([
                                   if (metres != null) formatDistance(metres),
