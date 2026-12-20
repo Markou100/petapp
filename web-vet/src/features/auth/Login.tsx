@@ -18,10 +18,6 @@ export default function Login({ onLogin }: LoginProps) {
 
     try {
       const response = await api.login(email, password);
-      if (response.user.role !== 'admin') {
-        setError('Access denied. Admin account required.');
-        return;
-      }
       setToken(response.token);
       onLogin(response.user.role);
     } catch (err) {
@@ -42,7 +38,7 @@ export default function Login({ onLogin }: LoginProps) {
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <div style={{ fontSize: 40, marginBottom: 8 }}>🐾</div>
           <h2 style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>PetApp Dashboard</h2>
-          <p style={{ margin: '8px 0 0', color: '#6b7280' }}>Admin Portal</p>
+          <p style={{ margin: '8px 0 0', color: '#6b7280' }}>Για καταστήματα και διαχειριστές</p>
         </div>
 
         <form onSubmit={handleSubmit}>

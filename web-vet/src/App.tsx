@@ -3,92 +3,46 @@ import { useState, useEffect } from 'react';
 import { getToken, clearToken, api } from './api';
 
 import Login from './features/auth/Login';
+import Layout from './components/Layout';
+import MyShops from './features/shops/MyShops';
+import ShopPage from './features/shops/ShopPage';
+import AdminShops from './features/admin/AdminShops';
 
-// Admin Dashboard
-import AdminLayout from './components/AdminLayout';
-import AdminDashboard from './features/admin/Dashboard';
-import StoresList from './features/admin/StoresList';
-import StoreDetail from './features/admin/StoreDetail';
-import ProductsList from './features/admin/ProductsList';
-import Categories from './features/admin/Categories';
-
-type UserRole = 'vet' | 'admin' | 'owner' | 'store_owner' | null;
-
+// The dashboard for people who keep a shop, and for admins who approve shops.
+// What each person may do is decided by the server; the role here only chooses what is shown.
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const [userRole, setUserRole] = useState<UserRole>(null);
+  const [role, setRole] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
-    const checkAuth = async () => {
-      const token = getToken();
-      if (!token) {
-        setIsAuthenticated(false);
-        return;
-      }
-      try {
-        const user = await api.getProfile();
-        if (user.role === 'admin') {
-          setIsAuthenticated(true);
-          setUserRole(user.role as UserRole);
-        } else {
-          clearToken();
-          setIsAuthenticated(false);
-        }
-      } catch {
-        clearToken();
-        setIsAuthenticated(false);
-      }
-    };
-    checkAuth();
+    if (!getToken()) {
+      setRole(null);
+      return;
+    }
+    api.getProfile().then((user) => setRole(user.role)).catch(() => {
+      clearToken();
+      setRole(null);
+    });
   }, []);
 
-  const handleLogout = () => {
+  const logout = () => {
     clearToken();
-    setIsAuthenticated(false);
-    setUserRole(null);
+    setRole(null);
   };
 
-  if (isAuthenticated === null) {
-    return <div style={{ padding: 40, textAlign: 'center' }}>Loading...</div>;
-  }
+  if (role === undefined) return <div style={{ padding: 40, textAlign: 'center' }}>Φόρτωση…</div>;
+  const signedIn = role !== null;
+  const isAdmin = role === 'admin';
 
   return (
     <BrowserRouter>
       <Routes>
-        {/* Login */}
-        <Route
-          path="/login"
-          element={
-            isAuthenticated ? (
-              <Navigate to="/admin" />
-            ) : (
-              <Login onLogin={(role) => {
-                setIsAuthenticated(true);
-                setUserRole(role as UserRole);
-              }} />
-            )
-          }
-        />
-
-        {/* Admin Dashboard */}
-        <Route
-          path="/admin"
-          element={
-            isAuthenticated && userRole === 'admin' ? (
-              <AdminLayout onLogout={handleLogout} />
-            ) : (
-              <Navigate to="/login" />
-            )
-          }
-        >
-          <Route index element={<AdminDashboard />} />
-          <Route path="stores" element={<StoresList />} />
-          <Route path="stores/:id" element={<StoreDetail />} />
-          <Route path="products" element={<ProductsList />} />
-          <Route path="categories" element={<Categories />} />
+        <Route path="/login" element={signedIn ? <Navigate to="/shops" /> : <Login onLogin={setRole} />} />
+        <Route element={signedIn ? <Layout isAdmin={isAdmin} onLogout={logout} /> : <Navigate to="/login" />}>
+          <Route path="/shops" element={<MyShops />} />
+          <Route path="/shops/:id" element={<ShopPage />} />
+          <Route path="/admin/shops" element={isAdmin ? <AdminShops /> : <Navigate to="/shops" />} />
         </Route>
-
-        <Route path="*" element={<Navigate to="/admin" />} />
+        <Route path="*" element={<Navigate to={isAdmin ? '/admin/shops' : '/shops'} />} />
       </Routes>
     </BrowserRouter>
   );

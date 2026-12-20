@@ -33,147 +33,77 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return data;
 }
 
+export type ShopStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
+
+export interface Shop {
+  id: string;
+  name: string;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  postal_code: string | null;
+  phone: string | null;
+  website: string | null;
+  hours: string | null;
+  brands: string[];
+  lat: number | null;
+  lng: number | null;
+  status: ShopStatus;
+  status_note?: string | null;
+  owner_email?: string | null;
+}
+
+export type ShopInput = Partial<Omit<Shop, 'id' | 'status' | 'status_note' | 'owner_email'>>;
+
+export interface Offer {
+  id: string;
+  title: string;
+  brand: string | null;
+  product: string | null;
+  item_type: string | null;
+  discount: string;
+  starts_on: string;
+  ends_on: string;
+  how: 'in_shop' | 'shipped' | 'delivery';
+  link_url: string | null;
+  contact_phone: string | null;
+  coupon_code: string | null;
+  status: 'scheduled' | 'active' | 'ended' | 'withdrawn';
+  told: number;
+  taps: number;
+  used: number;
+}
+
+export type OfferInput = Partial<Omit<Offer, 'id' | 'status' | 'told' | 'taps' | 'used'>>;
+
+export interface Demand {
+  kind: 'brand' | 'product' | 'type';
+  text: string;
+  owners: number;
+}
+
+const send = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
+
 export const api = {
   login: (email: string, password: string) =>
-    request<{ token: string; user: { id: string; email: string; role: string } }>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    }),
+    request<{ token: string; user: { id: string; email: string; role: string } }>('/auth/login', send('POST', { email, password })),
 
   getProfile: () => request<{ id: string; email: string; role: string; name: string }>('/users/me'),
 
-  // ============== ADMIN: STORES ==============
-  getPendingStores: () =>
-    request<Array<{
-      id: string;
-      name: string;
-      email: string;
-      phone: string;
-      address: string;
-      city: string;
-      postal_code: string;
-      status: string;
-      owner_name: string;
-      owner_email: string;
-      created_at: string;
-    }>>('/stores/admin/pending'),
+  // A shop, as the person who keeps it sees it.
+  myShops: () => request<Shop[]>('/shops/mine'),
+  getShop: (id: string) => request<Shop>(`/shops/${id}`),
+  registerShop: (shop: ShopInput) => request<Shop>('/shops', send('POST', shop)),
+  updateShop: (id: string, shop: ShopInput) => request<Shop>(`/shops/${id}`, send('PUT', shop)),
 
-  updateStoreStatus: (id: string, status: string, status_notes?: string) =>
-    request(`/stores/admin/${id}/status`, {
-      method: 'PUT',
-      body: JSON.stringify({ status, status_notes }),
-    }),
+  offers: (shopId: string) => request<Offer[]>(`/shops/${shopId}/offers`),
+  createOffer: (shopId: string, offer: OfferInput) => request<Offer>(`/shops/${shopId}/offers`, send('POST', offer)),
+  withdrawOffer: (offerId: string) => request<null>(`/shop-offers/${offerId}`, send('DELETE')),
+  redeem: (shopId: string, code: string) => request<{ offer: string; discount: string }>(`/shops/${shopId}/redeem`, send('POST', { code })),
+  demand: (shopId: string) => request<Demand[]>(`/shops/${shopId}/demand`),
 
-  getAllStores: (params?: { status?: string; postal_code?: string }) => {
-    const query = new URLSearchParams(params as any).toString();
-    return request<Array<{
-      id: string;
-      name: string;
-      email: string;
-      city: string;
-      postal_code: string;
-      status: string;
-      created_at: string;
-    }>>(`/stores${query ? `?${query}` : ''}`);
-  },
-
-  getStore: (id: string) =>
-    request<{
-      id: string;
-      name: string;
-      description: string;
-      email: string;
-      phone: string;
-      website: string;
-      address: string;
-      city: string;
-      postal_code: string;
-      status: string;
-    }>(`/stores/${id}`),
-
-  // ============== ADMIN: PRODUCTS ==============
-  getProducts: (params?: { store_id?: string; category_id?: string; has_discount?: string }) => {
-    const query = new URLSearchParams(params as any).toString();
-    return request<Array<{
-      id: string;
-      name: string;
-      brand: string;
-      price: number;
-      original_price: number;
-      store_name: string;
-      category_name: string;
-      is_active: boolean;
-    }>>(`/stores/products${query ? `?${query}` : ''}`);
-  },
-
-  createProduct: (data: {
-    store_id: string;
-    category_id?: string;
-    name: string;
-    description?: string;
-    brand?: string;
-    price: number;
-    original_price?: number;
-    image_url?: string;
-  }) =>
-    request('/stores/products', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-
-  updateProduct: (id: string, data: Partial<{
-    name: string;
-    price: number;
-    original_price: number;
-    is_active: boolean;
-  }>) =>
-    request(`/stores/products/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
-
-  deleteProduct: (id: string) =>
-    request(`/stores/products/${id}`, { method: 'DELETE' }),
-
-  // ============== ADMIN: CATEGORIES ==============
-  getCategories: () =>
-    request<Array<{
-      id: string;
-      name: string;
-      slug: string;
-      icon: string;
-      sort_order: number;
-    }>>('/stores/categories'),
-
-  createCategory: (data: { name: string; slug: string; icon?: string; sort_order?: number }) =>
-    request('/stores/categories', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-
-  // ============== ADMIN: INTEGRATIONS ==============
-  getStoreIntegrations: (storeId: string) =>
-    request<Array<{
-      id: string;
-      integration_type: string;
-      name: string;
-      is_active: boolean;
-      last_sync_at: string;
-      last_sync_status: string;
-    }>>(`/stores/${storeId}/integrations`),
-
-  createIntegration: (data: {
-    store_id: string;
-    integration_type: string;
-    name: string;
-    api_url?: string;
-    api_key?: string;
-  }) =>
-    request('/stores/integrations', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-
-  triggerSync: (integrationId: string) =>
-    request(`/stores/integrations/${integrationId}/sync`, { method: 'POST' }),
+  // Admin only.
+  adminShops: (status?: ShopStatus) => request<Shop[]>(`/admin/shops${status ? `?status=${status}` : ''}`),
+  adminSetStatus: (id: string, status: ShopStatus, note?: string) => request<Shop>(`/admin/shops/${id}/status`, send('PUT', { status, note })),
+  adminSetOwner: (id: string, email: string) => request<Shop>(`/admin/shops/${id}/owner`, send('PUT', { email })),
 };
