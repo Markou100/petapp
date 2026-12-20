@@ -124,15 +124,6 @@ test('two dispatchers running at once never send the same row twice', async () =
   expect(calls.length).toBe(5);
 });
 
-test('with Firebase not configured, rows are marked sent with the reason and nothing fails', async () => {
-  await addDevice(maria, 'phone');
-  await notify(testPool, [maria.id], { kind: 'pet_shared', ...text }, now);
-  expect(await dispatchDue(testPool, null, now)).toEqual({ sent: 1, retried: 0, failed: 0 });
-  const [row] = await outbox();
-  expect(row.sent_at).not.toBeNull();
-  expect(row.last_error).toBe('not configured');
-});
-
 test('at most 100 rows are taken in one pass', async () => {
   await testPool.query(
     `INSERT INTO push_outbox (user_id, kind, title_el, title_en, body_el, body_en, send_after)

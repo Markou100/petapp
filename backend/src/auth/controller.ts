@@ -124,6 +124,9 @@ export const resetPassword = async (req: Request, res: Response) => {
        WHERE id = $2 RETURNING id, email, role`,
       [hashedPassword, result.userId]
     );
+    // Every old session just ended, so no phone is signed in: stop notifying them all.
+    // The phone in use registers again when it signs in.
+    await client.query('DELETE FROM devices WHERE user_id = $1', [result.userId]);
     await client.query('COMMIT');
 
     const user = updated.rows[0];

@@ -41,7 +41,9 @@ The apps send the server a sign-in token from Google or Apple, and the server ch
 
 The server queues notifications and a dispatcher sends them through Firebase Cloud Messaging every 30 seconds, retrying failures after 1, 5 and 25 minutes. Each person's switches and quiet hours (judged by the clock in Athens) are applied when a notification is queued.
 
-To turn sending on, create a Firebase project, generate a service-account key (Project settings, Service accounts), and set `FIREBASE_SERVICE_ACCOUNT` to that JSON file encoded as base64. Without it the server runs normally and marks queued notifications as "not configured".
+To turn sending on, create a Firebase project, generate a service-account key (Project settings, Service accounts), and set `FIREBASE_SERVICE_ACCOUNT` to that JSON file encoded as base64. Without it the server runs normally; queued notifications wait, and any that are still waiting after two days are dropped.
+
+Just before a notification is sent the server checks again that the person still shares the pet it is about, still has that kind switched on, and is not in their quiet hours.
 
 ## Sign-in limits
 

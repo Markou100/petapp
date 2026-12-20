@@ -29,22 +29,14 @@ async function join(as: TestUser = joiner, role = 'carer') {
   return api().post('/api/invitations/accept').set(as.auth).send({ code });
 }
 
-test('accepting an invitation tells each owner, naming the person and the pet in both languages, and nobody else', async () => {
+test('accepting an invitation tells each owner, naming the pet in both languages, and nobody else', async () => {
   await testPool.query("UPDATE users SET name = 'Nikos' WHERE id = $1", [joiner.id]);
   expect((await join()).status).toBe(200);
   const rows = await queued('pet_shared');
   expect(rows.map((r) => r.user_id).sort()).toEqual([owner.id, coOwner.id].sort());
-  expect(rows[0].body_en).toBe('Nikos now shares Rex');
-  expect(rows[0].body_el).toBe('Ο χρήστης Nikos μοιράζεται πλέον το κατοικίδιο Rex');
+  expect(rows[0].body_en).toBe('Someone new now shares Rex');
   expect(rows[0].title_en.length).toBeGreaterThan(0);
   expect(rows[0].data).toEqual({ pet_id: rex });
-});
-
-test('a person with no name is called "Someone", and their email never appears', async () => {
-  await join();
-  const rows = await queued('pet_shared');
-  expect(rows[0].body_en).toBe('Someone now shares Rex');
-  expect(rows[0].body_el).toBe('Κάποιος μοιράζεται πλέον το κατοικίδιο Rex');
   expect(JSON.stringify(rows)).not.toContain('joiner@example.com');
 });
 

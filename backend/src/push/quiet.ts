@@ -17,19 +17,29 @@ function athensParts(at: Date): { date: string; minutes: number } {
   return { date: `${get('year')}-${get('month')}-${get('day')}`, minutes: Number(get('hour')) * 60 + Number(get('minute')) };
 }
 
+// How far ahead of UTC the clocks in Athens are at a given moment, in milliseconds.
+function athensOffset(at: Date): number {
+  const shown = athensParts(at);
+  const [y, m, d] = shown.date.split('-').map(Number);
+  return Date.UTC(y, m - 1, d, 0, shown.minutes) - Math.floor(at.getTime() / 60_000) * 60_000;
+}
+
 // The moment at which the clocks in Athens show the given date and time.
+//
+// On the night the clocks go forward an hour does not exist: a time inside it resolves to
+// the same reading an hour later, never to a moment before it. On the night they go back
+// an hour happens twice: a time inside it resolves to its second occurrence.
 function athensMoment(date: string, minutes: number): Date {
   const [y, m, d] = date.split('-').map(Number);
   const wanted = Date.UTC(y, m - 1, d, 0, minutes);
-  // Start from the same numbers read as UTC, then correct by how far Athens is from UTC there.
-  let guess = wanted;
-  for (let i = 0; i < 3; i++) {
-    const shown = athensParts(new Date(guess));
-    const [sy, sm, sd] = shown.date.split('-').map(Number);
-    const shownAsUtc = Date.UTC(sy, sm - 1, sd, 0, shown.minutes);
-    guess += wanted - shownAsUtc;
-  }
-  return new Date(guess);
+  const day = 24 * 60 * 60_000;
+  // The offsets in force just before and just after any change near this time.
+  const candidates = [athensOffset(new Date(wanted - day)), athensOffset(new Date(wanted + day))].map((offset) => wanted - offset);
+  const exact = candidates.filter((c) => {
+    const shown = athensParts(new Date(c));
+    return shown.date === date && shown.minutes === minutes;
+  });
+  return new Date(Math.max(...(exact.length > 0 ? exact : candidates)));
 }
 
 function minutesOf(time: string): number {

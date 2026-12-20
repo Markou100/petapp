@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,9 @@ import 'package:petapp/l10n/app_localizations.dart';
 class Fake {
   String? token = 'tok-1';
   bool registerFails = false;
+  bool unregisterFails = false;
+  Completer<void>? registerGate;
+  final invalidated = <String>[];
   final registered = <String>[];
   final unregistered = <String>[];
   int reloads = 0;
@@ -20,10 +24,15 @@ class Fake {
   late final coordinator = PushCoordinator(
     getToken: () async => token,
     register: (token, platform, locale) async {
+      if (registerGate != null) await registerGate!.future;
       if (registerFails) throw Exception('offline');
       registered.add('$token $platform $locale');
     },
-    unregister: (token) async => unregistered.add(token),
+    unregister: (token) async {
+      if (unregisterFails) throw Exception('offline');
+      unregistered.add(token);
+    },
+    invalidate: () async => invalidated.add('yes'),
     reloadReminders: () async => reloads += 1,
     platform: 'android',
     locale: () => 'el',
@@ -90,11 +99,79 @@ void main() {
     final f = Fake()..registerFails = true;
     await f.coordinator.onSignedIn();
     expect(f.registered, isEmpty);
-    await f.coordinator.onSignedOut();
-    expect(f.unregistered, isEmpty);
     f.registerFails = false;
     await f.coordinator.onSignedIn();
     expect(f.registered, ['tok-1 android el']);
+  });
+
+  test('signing out tells the server even when this run never managed to register', () async {
+    // The server may still hold the address from an earlier run of the app.
+    final f = Fake()..registerFails = true;
+    await f.coordinator.onSignedIn();
+    await f.coordinator.onSignedOut();
+    expect(f.unregistered, ['tok-1']);
+  });
+
+  test('signing out while a registration is still on its way leaves nothing registered', () async {
+    final f = Fake()..registerGate = Completer<void>();
+    final signingIn = f.coordinator.onSignedIn();
+    await Future<void>.delayed(Duration.zero);
+    final signingOut = f.coordinator.onSignedOut();
+    f.registerGate!.complete();
+    await signingIn;
+    await signingOut;
+    // The registration landed, and was then taken back.
+    expect(f.registered, ['tok-1 android el']);
+    expect(f.unregistered, ['tok-1']);
+  });
+
+  test('if the server cannot be told at sign-out, the address itself is thrown away', () async {
+    final f = Fake();
+    await f.coordinator.onSignedIn();
+    f.unregisterFails = true;
+    await f.coordinator.onSignedOut();
+    expect(f.invalidated, ['yes']);
+
+    final fine = Fake();
+    await fine.coordinator.onSignedIn();
+    await fine.coordinator.onSignedOut();
+    expect(fine.invalidated, isEmpty);
+  });
+
+  test('a server that never answers does not hold up signing out', () async {
+    final f = Fake();
+    await f.coordinator.onSignedIn();
+    final never = PushCoordinator(
+      getToken: () async => 'tok-1',
+      register: (t, p, l) async {},
+      unregister: (t) => Completer<void>().future,
+      invalidate: () async => f.invalidated.add('timed-out'),
+      reloadReminders: () async {},
+      platform: 'android',
+      locale: () => 'el',
+      patience: const Duration(milliseconds: 50),
+    );
+    await never.onSignedIn();
+    await never.onSignedOut().timeout(const Duration(seconds: 2));
+    expect(f.invalidated, ['timed-out']);
+  });
+
+  test('changing the app language registers again in the new language', () async {
+    var language = 'el';
+    final seen = <String>[];
+    final c = PushCoordinator(
+      getToken: () async => 'tok-1',
+      register: (t, p, l) async => seen.add(l),
+      unregister: (t) async {},
+      invalidate: () async {},
+      reloadReminders: () async {},
+      platform: 'ios',
+      locale: () => language,
+    );
+    await c.onSignedIn();
+    language = 'en';
+    await c.onLocaleChanged();
+    expect(seen, ['el', 'en']);
   });
 
   test('a reminders_changed message reloads the reminders; anything else does not', () async {

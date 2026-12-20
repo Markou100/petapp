@@ -17,8 +17,8 @@ async function start() {
       console.log(`Server running on port ${env.port}`);
     });
 
-    // Sends queued notifications. Without Firebase settings they are queued and marked, not sent.
-    if (!env.firebase) console.log('Firebase is not configured; notifications are queued but not sent');
+    // Sends queued notifications. Without Firebase settings they wait.
+    if (!env.firebase) console.log('Firebase is not configured; notifications wait in the queue and are dropped after two days');
     stopDispatcher = startDispatcher(pool, env.firebase ? createFcmSender(env.firebase) : null);
   } catch (error) {
     console.error('Failed to start server:', error);

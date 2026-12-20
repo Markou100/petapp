@@ -148,3 +148,12 @@ test("a deleted user's token is refused", async () => {
   expect(me.status).toBe(401);
   expect(me.body.code).toBe('invalid_token');
 });
+
+test('resetting the password stops notifications to every phone the account was signed in on', async () => {
+  const auth = { Authorization: `Bearer ${oldToken}` };
+  await request(createApp()).post('/api/devices').set(auth).send({ token: 'old-phone', platform: 'android', locale: 'el' });
+  await forgot();
+  const res = await post('/reset-password', { reset_id: resetId, code: lastCode(), password: NEW });
+  expect(res.status).toBe(200);
+  expect((await testPool.query('SELECT token FROM devices')).rows).toEqual([]);
+});

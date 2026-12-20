@@ -63,6 +63,7 @@ export function createFcmSender(account: FirebaseAccount, fetchImpl: typeof fetc
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }).toString(),
+      signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) throw new Error(`Firebase sign-in failed (${response.status})`);
     const body = (await response.json()) as { access_token: string; expires_in: number };
@@ -76,13 +77,15 @@ export function createFcmSender(account: FirebaseAccount, fetchImpl: typeof fetc
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: buildFcmMessage(device, row) }),
+      signal: AbortSignal.timeout(10_000),
     });
     if (response.ok) return 'sent';
 
     const body = (await response.json().catch(() => null)) as any;
     const codes: string[] = (body?.error?.details ?? []).map((d: any) => d?.errorCode).filter(Boolean);
     // This phone is no longer registered with the service: stop sending to it.
-    if (response.status === 404 || codes.includes('UNREGISTERED')) return 'unregistered';
+    // Only that specific answer: a wrong project also answers "not found", and must not wipe phones.
+    if (codes.includes('UNREGISTERED')) return 'unregistered';
 
     throw new Error(`Firebase refused the message (${response.status} ${body?.error?.status ?? ''})`.trim());
   };

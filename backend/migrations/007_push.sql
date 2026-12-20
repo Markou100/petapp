@@ -34,6 +34,8 @@ CREATE TABLE push_outbox (
     attempts INT NOT NULL DEFAULT 0,
     -- Phones that already received it, so a retry does not send it to them again.
     delivered_tokens TEXT[] NOT NULL DEFAULT '{}',
+    -- Set while a dispatcher is sending this row; if it dies, the row is free again after this time.
+    claimed_until TIMESTAMPTZ,
     sent_at TIMESTAMPTZ,
     failed_at TIMESTAMPTZ,
     last_error TEXT,

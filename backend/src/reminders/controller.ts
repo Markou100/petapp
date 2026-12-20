@@ -6,7 +6,7 @@ import { todayInAthens } from '../http/dates';
 import { isRealDate } from '../middleware/validate';
 import { AccessError, PetRequest, petRole, sendAccessError, withPetLocked } from '../pets/access';
 import { addDays, foodDates, nextAfterDone, RepeatKind } from './schedule';
-import { notify } from '../push/notify';
+import { tellOthersRemindersChanged } from '../push/events';
 
 export const REMINDER_TYPES = ['food', 'medication', 'flea_tick', 'deworming', 'grooming', 'vaccination', 'custom'];
 const REPEAT_KINDS = ['none', 'daily', 'weekly', 'monthly', 'every_n_days'];
@@ -204,17 +204,7 @@ function readReminder(body: any, current?: any): { error: string } | { values: R
   return { values };
 }
 
-// Quietly tells everyone else who shares the pet that its reminders changed, so their
-// phones refresh and reschedule. It says which pet and nothing about the reminder.
-async function tellOthers(client: PoolClient, petId: string, actorId: string): Promise<void> {
-  const others = await client.query('SELECT user_id FROM pet_members WHERE pet_id = $1 AND user_id <> $2', [petId, actorId]);
-  await notify(client, others.rows.map((o) => o.user_id), {
-    kind: 'reminders_changed',
-    title: { el: '', en: '' },
-    body: { el: '', en: '' },
-    data: { pet_id: petId },
-  });
-}
+const tellOthers = tellOthersRemindersChanged;
 
 function handled(res: Response, error: unknown): boolean {
   if (error instanceof AccessError) {

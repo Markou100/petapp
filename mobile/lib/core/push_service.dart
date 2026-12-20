@@ -40,64 +40,104 @@ class PushCoordinator {
   final Future<String?> Function() _getToken;
   final Future<void> Function(String token, String platform, String locale) _register;
   final Future<void> Function(String token) _unregister;
+  final Future<void> Function() _invalidate;
   final Future<void> Function() _reloadReminders;
   final String _platform;
   final String Function() _locale;
+  final Duration _patience;
 
   PushCoordinator({
     required Future<String?> Function() getToken,
     required Future<void> Function(String token, String platform, String locale) register,
     required Future<void> Function(String token) unregister,
+    required Future<void> Function() invalidate,
     required Future<void> Function() reloadReminders,
     required String platform,
     required String Function() locale,
+    Duration patience = const Duration(seconds: 5),
   })  : _getToken = getToken,
         _register = register,
         _unregister = unregister,
+        _invalidate = invalidate,
         _reloadReminders = reloadReminders,
         _platform = platform,
-        _locale = locale;
+        _locale = locale,
+        _patience = patience;
 
   bool _signedIn = false;
 
-  /// The token the server currently holds for this phone, if any.
-  String? _registered;
+  /// This phone's address, as last learned. The server may hold it even when this run
+  /// of the app never managed to register it, from an earlier run.
+  String? _token;
+
+  /// Registrations run one after another, so signing out can wait for one still on its way.
+  Future<void> _work = Future<void>.value();
+
+  Future<void> _queue(Future<void> Function() step) {
+    final next = _work.then((_) => step());
+    _work = next.catchError((_) {});
+    return next;
+  }
 
   Future<void> _send(String token) async {
+    _token = token;
     try {
       await _register(token, _platform, _locale());
-      _registered = token;
     } catch (_) {
       // Tried again at the next sign-in or token change; the app works without it.
     }
   }
 
-  Future<void> onSignedIn() async {
+  Future<void> onSignedIn() {
     _signedIn = true;
-    String? token;
-    try {
-      token = await _getToken();
-    } catch (_) {
-      token = null;
-    }
-    if (token != null && token.isNotEmpty) await _send(token);
+    return _queue(() async {
+      String? token;
+      try {
+        token = await _getToken();
+      } catch (_) {
+        token = null;
+      }
+      if (_signedIn && token != null && token.isNotEmpty) await _send(token);
+    });
   }
 
   /// The phone's address changed. Passed on only while someone is signed in.
-  Future<void> onTokenRefresh(String token) async {
-    if (_signedIn && token.isNotEmpty) await _send(token);
+  Future<void> onTokenRefresh(String token) {
+    return _queue(() async {
+      if (_signedIn && token.isNotEmpty) await _send(token);
+    });
   }
 
-  /// Call before the session ends, so the server can still be told.
+  /// The app's language changed: the server writes notifications in the registered language.
+  Future<void> onLocaleChanged() {
+    return _queue(() async {
+      final token = _token;
+      if (_signedIn && token != null) await _send(token);
+    });
+  }
+
+  /// Call before the session ends, so the server can still be told. Never throws and
+  /// never waits long: if the server cannot be told, the address itself is thrown away,
+  /// so nothing more can arrive on this phone for the account that is leaving.
   Future<void> onSignedOut() async {
     _signedIn = false;
-    final token = _registered;
-    _registered = null;
-    if (token == null) return;
+    var told = false;
     try {
-      await _unregister(token);
+      await _queue(() async {
+        final token = _token;
+        _token = null;
+        if (token != null) await _unregister(token);
+        told = true;
+      }).timeout(_patience);
     } catch (_) {
-      // The next person to sign in on this phone takes the address over anyway.
+      told = false;
+    }
+    if (!told) {
+      try {
+        await _invalidate().timeout(_patience);
+      } catch (_) {
+        // Nothing more can be done from here; the server also drops addresses on a password reset.
+      }
     }
   }
 
@@ -144,6 +184,8 @@ Future<PushCoordinator?> startPush({
       register: (token, platform, locale) =>
           ApiClient.post('/devices', {'token': token, 'platform': platform, 'locale': locale}),
       unregister: (token) => ApiClient.delete('/devices', {'token': token}),
+      // ignore: deprecated_member_use
+      invalidate: () => messaging.deleteToken(),
       reloadReminders: reloadReminders,
       platform: defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
       locale: locale,

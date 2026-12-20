@@ -4,6 +4,7 @@ import { pool } from '../config/db';
 import { sendError } from '../http/errors';
 import { todayInAthens } from '../http/dates';
 import { syncLinkedReminder } from '../reminders/linked';
+import { tellOthersRemindersChanged } from '../push/events';
 import { isRealDate } from '../middleware/validate';
 import { AccessError, PetRequest, sendAccessError, withPetLocked } from '../pets/access';
 import {
@@ -179,6 +180,7 @@ export const createEntry = async (req: PetRequest, res: Response) => {
       const entry = (await loadEntries(client, 'e.id = $1', [created.rows[0].id]))[0];
       // A next-due date gets its reminder in the same step.
       await syncLinkedReminder(client, entry);
+      if (entry.next_due_date) await tellOthersRemindersChanged(client, req.petId!, req.userId!);
       return entry;
     });
     res.status(201).json(entry);
@@ -211,6 +213,7 @@ export const updateEntry = async (req: PetRequest, res: Response) => {
       if (current.type === 'weight') await refreshCurrentWeight(client, req.petId!);
       const entry = (await loadEntries(client, 'e.id = $1', [current.id]))[0];
       await syncLinkedReminder(client, entry, current.next_due_date);
+      if (entry.next_due_date || current.next_due_date) await tellOthersRemindersChanged(client, req.petId!, req.userId!);
       return { entry };
     });
 
@@ -226,11 +229,13 @@ export const deleteEntry = async (req: PetRequest, res: Response) => {
   try {
     const removed = await withPetLocked(pool, req.petId!, req.userId!, 'edit', async (client) => {
       const files = await client.query('SELECT file_id FROM timeline_entry_files WHERE entry_id = $1', [req.params.id]);
-      const entry = await client.query('DELETE FROM timeline_entries WHERE id = $1 AND pet_id = $2 RETURNING type', [
+      const entry = await client.query('DELETE FROM timeline_entries WHERE id = $1 AND pet_id = $2 RETURNING type, next_due_date', [
         req.params.id,
         req.petId,
       ]);
       if (entry.rows[0]?.type === 'weight') await refreshCurrentWeight(client, req.petId!);
+      // Its reminder went with it: the other members' phones should drop it too.
+      if (entry.rows[0]?.next_due_date) await tellOthersRemindersChanged(client, req.petId!, req.userId!);
       // The links went with the entry; a file goes only if nothing else still uses it.
       return forgetFiles(client, req.petId!, files.rows.map((f) => f.file_id));
     });

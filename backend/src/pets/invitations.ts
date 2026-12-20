@@ -109,13 +109,9 @@ export async function acceptInvitation(pool: Pool, userId: string, code: string)
       invitation.id,
     ]);
 
-    // Tell the pet's owners who joined. The name they chose is used, never the email address.
-    const about = await client.query(
-      'SELECT (SELECT name FROM pets WHERE id = $1) AS pet, (SELECT name FROM users WHERE id = $2) AS person',
-      [invitation.pet_id, userId]
-    );
-    const pet = about.rows[0].pet as string;
-    const person = ((about.rows[0].person as string | null) ?? '').trim();
+    // Tell the pet's owners that someone joined. Who it was is shown inside the app, not on
+    // a lock screen: a name is whatever its owner typed, and could be an email or a pretence.
+    const pet = (await client.query('SELECT name FROM pets WHERE id = $1', [invitation.pet_id])).rows[0].name as string;
     const owners = await client.query(
       "SELECT user_id FROM pet_members WHERE pet_id = $1 AND role = 'owner' AND user_id <> $2",
       [invitation.pet_id, userId]
@@ -123,10 +119,7 @@ export async function acceptInvitation(pool: Pool, userId: string, code: string)
     await notify(client, owners.rows.map((o) => o.user_id), {
       kind: 'pet_shared',
       title: { el: 'Κοινή χρήση κατοικιδίου', en: 'A pet is now shared' },
-      body: {
-        el: person ? `Ο χρήστης ${person} μοιράζεται πλέον το κατοικίδιο ${pet}` : `Κάποιος μοιράζεται πλέον το κατοικίδιο ${pet}`,
-        en: `${person || 'Someone'} now shares ${pet}`,
-      },
+      body: { el: `Κάποιος νέος μοιράζεται πλέον το κατοικίδιο ${pet}`, en: `Someone new now shares ${pet}` },
       data: { pet_id: invitation.pet_id },
     });
 

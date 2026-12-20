@@ -59,18 +59,43 @@ export const getSettings = async (req: AuthRequest, res: Response) => {
 
 export const updateSettings = async (req: AuthRequest, res: Response) => {
   const body = req.body ?? {};
-  const current = await readSettings(pool, req.userId!);
+  // Read and written under a lock on the person's own row, so two changes made at the
+  // same moment (two switches tapped quickly) both take effect.
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      'INSERT INTO notification_settings (user_id) VALUES ($1) ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id',
+      [req.userId]
+    );
+    const answer = await applySettings(client, req.userId!, body);
+    if ('error' in answer) {
+      await client.query('ROLLBACK');
+      return sendError(res, 400, 'validation_failed', answer.error);
+    }
+    await client.query('COMMIT');
+    res.json(answer.settings);
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+async function applySettings(db: Queryable, userId: string, body: any): Promise<{ error: string } | { settings: Awaited<ReturnType<typeof readSettings>> }> {
+  const current = await readSettings(db, userId);
   const kinds: Record<string, boolean> = { ...current.kinds };
 
   if (body.kinds !== undefined) {
     if (body.kinds === null || typeof body.kinds !== 'object' || Array.isArray(body.kinds)) {
-      return sendError(res, 400, 'validation_failed', 'kinds must be an object of switches');
+      return { error: 'kinds must be an object of switches' };
     }
     for (const [kind, on] of Object.entries(body.kinds)) {
       if (!SWITCHABLE_KINDS.includes(kind)) {
-        return sendError(res, 400, 'validation_failed', `${kind} is not a notification that can be switched`);
+        return { error: `${kind} is not a notification that can be switched` };
       }
-      if (typeof on !== 'boolean') return sendError(res, 400, 'validation_failed', `${kind} must be true or false`);
+      if (typeof on !== 'boolean') return { error: `${kind} must be true or false` };
       kinds[kind] = on;
     }
   }
@@ -79,17 +104,17 @@ export const updateSettings = async (req: AuthRequest, res: Response) => {
   for (const field of ['quiet_start', 'quiet_end']) {
     if (body[field] === undefined) continue;
     if (typeof body[field] !== 'string' || !TIME.test(body[field])) {
-      return sendError(res, 400, 'validation_failed', `${field} must be a time (HH:MM)`);
+      return { error: `${field} must be a time (HH:MM)` };
     }
     times[field] = body[field];
   }
 
   const disabled = SWITCHABLE_KINDS.filter((kind) => !kinds[kind]);
-  await pool.query(
+  await db.query(
     `INSERT INTO notification_settings (user_id, disabled_kinds, quiet_start, quiet_end) VALUES ($1, $2, $3, $4)
      ON CONFLICT (user_id) DO UPDATE
        SET disabled_kinds = EXCLUDED.disabled_kinds, quiet_start = EXCLUDED.quiet_start, quiet_end = EXCLUDED.quiet_end`,
-    [req.userId, disabled, times.quiet_start, times.quiet_end]
+    [userId, disabled, times.quiet_start, times.quiet_end]
   );
-  res.json(await readSettings(pool, req.userId!));
-};
+  return { settings: await readSettings(db, userId) };
+}

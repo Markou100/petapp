@@ -51,6 +51,7 @@ void main() async {
     locale: () => localeProvider.locale.languageCode,
   );
   PushHolder.coordinator = push;
+  if (push != null) localeProvider.addListener(push.onLocaleChanged);
   AuthProvider.beforeSignOut = push == null ? null : push.onSignedOut;
 
   runApp(MyApp(localeProvider: localeProvider, reminders: reminders));
