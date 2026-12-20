@@ -35,8 +35,10 @@ class LostReport {
   final DateTime? lastSeenAt;
   final String? description;
   final List<Sighting> sightings;
+  final double? lat;
+  final double? lng;
 
-  const LostReport({required this.id, required this.url, required this.posterUrl, this.lastSeenAt, this.description, this.sightings = const []});
+  const LostReport({required this.id, required this.url, required this.posterUrl, this.lastSeenAt, this.description, this.sightings = const [], this.lat, this.lng});
 
   factory LostReport.fromJson(Map<String, dynamic> json) => LostReport(
         id: json['id'],
@@ -44,6 +46,8 @@ class LostReport {
         posterUrl: json['poster_url'] ?? '',
         lastSeenAt: _date(json['last_seen_at']),
         description: json['description'],
+        lat: (json['lat'] as num?)?.toDouble(),
+        lng: (json['lng'] as num?)?.toDouble(),
         sightings: ((json['sightings'] as List?) ?? const []).map((s) => Sighting.fromJson(s as Map<String, dynamic>)).toList(),
       );
 }

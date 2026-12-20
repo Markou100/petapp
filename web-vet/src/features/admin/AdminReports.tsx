@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
-import { api, Flagged, Report } from '../../api';
+import { api, Flagged, FoundPostRow, Report, SERVER_URL } from '../../api';
 import { button, card, danger, ErrorNote, message } from '../../components/ui';
 
 // What owners reported, and places several visitors said were not as described.
 export default function AdminReports() {
   const [reports, setReports] = useState<Report[]>([]);
   const [flagged, setFlagged] = useState<Flagged[]>([]);
+  const [found, setFound] = useState<FoundPostRow[]>([]);
   const [error, setError] = useState('');
 
   const load = async () => {
     try {
       setReports(await api.adminReports());
       setFlagged(await api.adminFlagged());
+      setFound(await api.adminFoundPosts());
     } catch (e) {
       setError(message(e));
     }
@@ -52,6 +54,23 @@ export default function AdminReports() {
             <div style={{ fontSize: 14 }}>Όχι: {place.no_answers} · Ναι: {place.yes_answers}</div>
           </div>
           {!place.hidden && <button style={danger} onClick={() => act(() => api.adminHidePlace(place.id, true))}>Απόκρυψη</button>}
+        </div>
+      ))}
+
+      <h2>Αναρτήσεις «βρήκα κατοικίδιο»</h2>
+      <p style={{ color: '#6b7280', fontSize: 14 }}>Δημοσιεύονται χωρίς έλεγχο. Οι αναφερμένες εμφανίζονται πρώτες.</p>
+      {found.length === 0 && <div style={card}>Καμία ανοιχτή ανάρτηση.</div>}
+      {found.map((post) => (
+        <div key={post.id} style={{ ...card, display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+          {post.photo_url && <img src={`${SERVER_URL}${post.photo_url}`} alt="" style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 8 }} />}
+          <div style={{ flex: 1 }}>
+            <div>{post.description ?? '—'}</div>
+            <div style={{ fontSize: 13, color: '#6b7280' }}>
+              {post.author_email} · {new Date(post.created_at).toLocaleString('el-GR')} · Επικοινωνία: {post.contact ?? '—'}
+            </div>
+            {post.reports > 0 && <div style={{ color: '#b91c1c', fontSize: 14, marginTop: 4 }}>Αναφορές ({post.reports}): {post.reasons.join(' · ')}</div>}
+          </div>
+          <button style={danger} onClick={() => act(() => api.adminRemoveFoundPost(post.id))}>Αφαίρεση</button>
         </div>
       ))}
     </div>

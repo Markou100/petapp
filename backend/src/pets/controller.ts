@@ -10,7 +10,7 @@ import { todayInAthens } from '../http/dates';
 
 export const SPECIES = ['dog', 'cat', 'rabbit', 'bird', 'rodent', 'reptile', 'fish', 'other'];
 
-const FIELDS = ['name', 'species', 'breed', 'sex', 'colour', 'neutered', 'date_of_birth', 'weight_kg', 'microchip', 'notes', 'deceased_at'] as const;
+const FIELDS = ['name', 'species', 'breed', 'sex', 'colour', 'neutered', 'date_of_birth', 'weight_kg', 'microchip', 'notes', 'deceased_at', 'joined_on'] as const;
 const REQUIRED = ['name', 'species'];
 
 // What a client sees for a pet row.
@@ -51,7 +51,7 @@ function readFields(body: any): { error: string } | { values: Record<string, unk
       return { error: 'sex must be male or female' };
     } else if (field === 'microchip' && !/^[0-9]{15}$/.test(value)) {
       return { error: 'microchip must be exactly 15 digits' };
-    } else if (field === 'date_of_birth' || field === 'deceased_at') {
+    } else if (field === 'date_of_birth' || field === 'deceased_at' || field === 'joined_on') {
       if (!isRealDate(value)) return { error: `${field} must be a date (YYYY-MM-DD)` };
       if (value > todayInAthens()) return { error: `${field} cannot be in the future` };
     } else {
@@ -117,6 +117,9 @@ export const createPet = async (req: PetRequest, res: Response) => {
     res.status(201).json(presentPet(saved.rows[0], { role: 'owner', members_count: 1 }));
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
+    if ((error as any)?.constraint === 'pets_joined_after_birth') {
+      return sendError(res, 400, 'validation_failed', 'A pet cannot have joined the family before it was born');
+    }
     if (isDuplicateMicrochip(error)) {
       return sendError(res, 400, 'validation_failed', 'This microchip number is already registered to a pet');
     }
@@ -170,6 +173,9 @@ export const updatePet = async (req: PetRequest, res: Response) => {
     res.json(presentPet(row, { role: req.petRole }));
   } catch (error) {
     if (error instanceof AccessError) return sendAccessError(res, error);
+    if ((error as any)?.constraint === 'pets_joined_after_birth') {
+      return sendError(res, 400, 'validation_failed', 'A pet cannot have joined the family before it was born');
+    }
     if (isDuplicateMicrochip(error)) {
       return sendError(res, 400, 'validation_failed', 'This microchip number is already registered to a pet');
     }

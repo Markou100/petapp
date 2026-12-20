@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/api_errors.dart';
 import '../../core/authed_image.dart';
+import '../cards/occasions.dart';
+import '../cards/share_card_screen.dart';
 import '../pets/add_pet_screen.dart';
 import '../pets/pet_detail_screen.dart';
 import '../pets/pet_model.dart';
@@ -132,6 +134,19 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
+            // A birthday or an anniversary today: offer the card.
+            for (final pet in _pets)
+              for (final occasion in occasionsToday(pet, DateTime.now()))
+                Card(
+                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  color: theme.colorScheme.secondaryContainer,
+                  child: ListTile(
+                    leading: const Icon(Icons.cake_outlined),
+                    title: Text(occasion.kind == OccasionKind.birthday ? l10n.cardPromptBirthday(pet.name) : l10n.cardPromptAnniversary(pet.name)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _open(ShareCardScreen(pet: pet, occasion: occasion)),
+                  ),
+                ),
             heading(l10n.homeYourPets),
             if (!_petsLoaded)
               const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))

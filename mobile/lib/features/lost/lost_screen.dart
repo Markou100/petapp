@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_errors.dart';
 import '../../core/location.dart';
+import 'found_posts_screen.dart';
 import 'lost_api.dart';
 
 /// A pet's missing state: marking it missing, its sightings, and marking it found.
@@ -202,6 +203,13 @@ class _LostScreenState extends State<LostScreen> {
           ]),
         ),
         Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: Text(l10n.lostGov, style: theme.textTheme.bodySmall)),
+        if (report.lat != null && report.lng != null)
+          ListTile(
+            leading: const Icon(Icons.add_a_photo_outlined),
+            title: Text(l10n.foundTitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FoundPostsScreen(around: (lat: report.lat!, lng: report.lng!)))),
+          ),
         const Divider(height: 32),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Text(l10n.lostSightings, style: theme.textTheme.titleSmall)),
         if (report.sightings.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(l10n.lostNoSightings)),

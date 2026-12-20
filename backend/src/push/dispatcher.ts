@@ -54,6 +54,13 @@ async function stillEligible(pool: Pool, row: OutboxRow, disabledKinds: string[]
     if (member.rows.length === 0) return false;
     if (kind.audience === 'owner' && member.rows[0].role !== 'owner') return false;
   }
+  // News of a found pet is worth sending only while that post is still up.
+  const foundPostId = row.data?.found_post_id;
+  if (typeof foundPostId === 'string') {
+    const up = await pool.query('SELECT 1 FROM found_posts WHERE id = $1 AND closed_at IS NULL', [foundPostId]);
+    if (up.rows.length === 0) return false;
+  }
+
   // A missing-pet alert is worth sending only while the pet is still missing and the person
   // still wants to help.
   const lostId = row.data?.lost_id;

@@ -5,6 +5,7 @@ import { removeStoredFiles } from '../files/storage';
 import { timelineOfPets } from '../timeline/controller';
 import { remindersOfPets } from '../reminders/controller';
 import { readSettings } from '../push/devices';
+import { removePublicPhoto } from '../places/photos';
 
 // Everything the app holds about one person, for them to download.
 export async function exportAccount(pool: Pool, userId: string) {
@@ -87,6 +88,7 @@ export async function exportAccount(pool: Pool, userId: string) {
     shared_with_me: sharedWithMe,
     shops,
     visits,
+    found_posts: (await pool.query('SELECT lat, lng, species, description, contact, created_at, closed_at FROM found_posts WHERE user_id = $1 ORDER BY created_at', [userId])).rows,
     help_nearby: helpNearby,
     sightings_sent: sightingsSent,
     listing_reports: listingReports,
@@ -104,6 +106,7 @@ export async function exportAccount(pool: Pool, userId: string) {
 // pets with another owner stay with that owner.
 export async function deleteAccount(pool: Pool, userId: string, uploadsDir: string = env.uploadsDir): Promise<void> {
   let storedNames: string[] = [];
+  let foundPhotos: string[] = [];
 
   const client = await pool.connect();
   try {
@@ -134,6 +137,9 @@ export async function deleteAccount(pool: Pool, userId: string, uploadsDir: stri
 
     await client.query('DELETE FROM pets WHERE id = ANY($1)', [petIds]);
 
+    // Found-pet posts go with the account; their public photos are removed below.
+    foundPhotos = (await client.query('SELECT photo_name FROM found_posts WHERE user_id = $1 AND photo_name IS NOT NULL', [userId])).rows.map((r) => r.photo_name);
+
     // Codes this person handed out for pets that live on stop working with them.
     await client.query(
       'UPDATE pet_invitations SET revoked_at = NOW() WHERE created_by = $1 AND accepted_at IS NULL AND revoked_at IS NULL',
@@ -155,4 +161,5 @@ export async function deleteAccount(pool: Pool, userId: string, uploadsDir: stri
 
   // Files go after the database commit: a leftover file is harmless, a missing one for a kept row is not.
   removeStoredFiles(storedNames, uploadsDir);
+  for (const name of foundPhotos) await removePublicPhoto(name);
 }

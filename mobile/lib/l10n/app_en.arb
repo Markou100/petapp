@@ -551,5 +551,74 @@
         "type": "String"
       }
     }
-  }
+  },
+  "joinedOn": "Joined the family on",
+  "cardTitle": "Share card",
+  "cardHint": "A picture to share for a birthday, an anniversary or a milestone",
+  "cardNone": "There is no card for {name} today. One appears on a birthday, on the anniversary of joining the family, and after first visits to places.",
+  "@cardNone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cardBirthday": "{years, plural, =1{1 year old today!} other{{years} years old today!}}",
+  "@cardBirthday": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "cardAnniversary": "{years, plural, =1{1 year in the family!} other{{years} years in the family!}}",
+  "@cardAnniversary": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "cardPlaces": "{count, plural, =1{First pet-friendly place visited!} other{{count} pet-friendly places visited!}}",
+  "@cardPlaces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cardOccasionBirthday": "Birthday",
+  "cardOccasionAnniversary": "Anniversary",
+  "cardOccasionPlaces": "Places visited",
+  "cardStory": "Story",
+  "cardSquare": "Square",
+  "cardShare": "Share",
+  "cardFailed": "The picture could not be made. Try again.",
+  "cardPromptBirthday": "Today is {name}'s birthday! Make a card to share.",
+  "@cardPromptBirthday": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cardPromptAnniversary": "{name} joined the family on this day. Make a card to share.",
+  "@cardPromptAnniversary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "foundTitle": "Found pets",
+  "foundExplain": "Pets that someone found near you and nobody has reported missing. If you found one, post its photo: owners of pets missing nearby are told.",
+  "foundNeedPlace": "The app needs your location to show found pets near you",
+  "foundNone": "No found pets near you",
+  "foundIFound": "I found a pet",
+  "foundNeedPhoto": "A photo of the pet is needed",
+  "foundDescription": "What it looks like, where you found it",
+  "foundContactField": "How its owner can reach you (shown to people nearby in the app)",
+  "foundPost": "Post",
+  "foundClose": "Close the post",
+  "foundPlaceNote": "Your place is shown only as an area, to about a kilometre."
 }

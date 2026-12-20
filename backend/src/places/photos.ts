@@ -19,10 +19,16 @@ const NAME = /^[a-f0-9]{32}\.(jpg|png)$/;
 // their own folder and are only ever stored after being cleaned.
 const publicDir = () => path.join(env.uploadsDir, 'public');
 
-const receiver = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1, fields: 0, parts: 2 } });
+// Receives one photo of at most 5 MB, in memory, so nothing touches the disk before it is
+// checked, along with at most `fields` short text fields.
+export function photoReceiver(fields: number) {
+  const receiver = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1, fields, fieldSize: 4096, parts: fields + 2 } });
+  return (req: Request, res: Response, next: NextFunction): void => receive(receiver, req, res, next);
+}
 
-// Receives one photo of at most 5 MB, in memory, so nothing touches the disk before it is checked.
-export function receivePhoto(req: Request, res: Response, next: NextFunction): void {
+export const receivePhoto = photoReceiver(0);
+
+function receive(receiver: multer.Multer, req: Request, res: Response, next: NextFunction): void {
   receiver.single('photo')(req, res, (error: unknown) => {
     if (!error) return next();
     if (error instanceof multer.MulterError) {
@@ -30,8 +36,29 @@ export function receivePhoto(req: Request, res: Response, next: NextFunction): v
         ? sendError(res, 400, 'file_too_large', 'The photo is too large')
         : sendError(res, 400, 'file_rejected', 'The file was not accepted'));
     }
-    next(error);
+    // Anything else the form reader objects to is a malformed request, not a server fault.
+    sendError(res, 400, 'file_rejected', 'The request could not be read');
   });
+}
+
+// Cleans a picture and stores it for public serving. Returns its name, or null when the file
+// is not a JPEG or PNG picture that can be cleaned.
+export async function storePublicPhoto(buffer: Buffer): Promise<string | null> {
+  if (buffer.length > MAX_BYTES) return null;
+  // What the file is comes from its bytes, never from its name.
+  const mime = detectType(buffer);
+  const extension = mime ? EXTENSION[mime] : undefined;
+  // Where it was taken and by whom is removed; a file that cannot be cleaned is refused.
+  const cleaned = extension ? stripImageMetadata(buffer, mime!) : null;
+  if (!extension || !cleaned) return null;
+  const name = `${crypto.randomBytes(16).toString('hex')}.${extension}`;
+  await fs.promises.mkdir(publicDir(), { recursive: true });
+  await fs.promises.writeFile(path.join(publicDir(), name), cleaned, { flag: 'wx' });
+  return name;
+}
+
+export async function removePublicPhoto(name: string | null | undefined): Promise<void> {
+  if (name && NAME.test(name)) await fs.promises.unlink(path.join(publicDir(), name)).catch(() => undefined);
 }
 
 // The listing whose photo this person may set: a place for an admin, a shop for its keeper
@@ -54,16 +81,8 @@ export const setListingPhoto = async (req: AuthRequest, res: Response) => {
   const file = (req as Request & { file?: { buffer: Buffer } }).file;
   if (!file) return sendError(res, 400, 'validation_failed', 'photo is required');
   if (file.buffer.length > MAX_BYTES) return sendError(res, 400, 'file_too_large', 'The photo is too large');
-  // What the file is comes from its bytes, never from its name.
-  const mime = detectType(file.buffer);
-  const extension = mime ? EXTENSION[mime] : undefined;
-  // Where it was taken and by whom is removed; a file that cannot be cleaned is refused.
-  const cleaned = extension ? stripImageMetadata(file.buffer, mime!) : null;
-  if (!extension || !cleaned) return sendError(res, 400, 'file_rejected', 'The photo must be a JPEG or PNG picture');
-
-  const name = `${crypto.randomBytes(16).toString('hex')}.${extension}`;
-  await fs.promises.mkdir(publicDir(), { recursive: true });
-  await fs.promises.writeFile(path.join(publicDir(), name), cleaned, { flag: 'wx' });
+  const name = await storePublicPhoto(file.buffer);
+  if (!name) return sendError(res, 400, 'file_rejected', 'The photo must be a JPEG or PNG picture');
 
   const table = listing.type === 'shop' ? 'shops' : 'places';
   const remove = (file: string) => fs.promises.unlink(path.join(publicDir(), file)).catch(() => undefined);
@@ -116,15 +135,26 @@ export const removeListingPhoto = async (req: AuthRequest, res: Response) => {
   res.status(204).send();
 };
 
-// Serves a public photo. Only names this server made are looked for.
-export const getMedia = (req: Request, res: Response) => {
+// Serves a public photo: only a name this server made, and only while a shop, a place or
+// an open found-pet post still shows it. A file that outlived its record is not served.
+export const getMedia = async (req: Request, res: Response) => {
   const name = String(req.params.name);
+  if (!NAME.test(name)) return res.status(404).end();
+  const shown = (
+    await pool.query(
+      `SELECT CASE
+         WHEN EXISTS (SELECT 1 FROM found_posts WHERE photo_name = $1 AND closed_at IS NULL) THEN 'found'
+         WHEN EXISTS (SELECT 1 FROM shops WHERE photo_name = $1) OR EXISTS (SELECT 1 FROM places WHERE photo_name = $1) THEN 'listing'
+       END AS kind`,
+      [name]
+    )
+  ).rows[0].kind;
   const location = path.join(publicDir(), name);
-  if (!NAME.test(name) || !fs.existsSync(location)) return res.status(404).end();
+  if (!shown || !fs.existsSync(location)) return res.status(404).end();
   res.setHeader('Content-Type', name.endsWith('.png') ? 'image/png' : 'image/jpeg');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-  // Kept briefly: a photo an admin takes down should stop appearing soon.
-  res.setHeader('Cache-Control', 'public, max-age=3600');
+  // A listing photo is kept briefly; a found-pet photo not at all, so it goes when its post does.
+  res.setHeader('Cache-Control', shown === 'found' ? 'no-store' : 'public, max-age=3600');
   fs.createReadStream(location).on('error', () => res.destroy()).pipe(res);
 };

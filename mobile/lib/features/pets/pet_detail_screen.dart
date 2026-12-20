@@ -14,6 +14,8 @@ import '../reminders/reminders_screen.dart';
 import 'add_pet_screen.dart';
 import 'pet_model.dart';
 import 'sharing_api.dart';
+import '../cards/share_card_screen.dart';
+import '../map/places_api.dart';
 import '../lost/lost_screen.dart';
 import '../offers/wish_list_screen.dart';
 import '../qr/collar_code_screen.dart';
@@ -276,6 +278,18 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _open(LostScreen(petId: _pet.id, petName: _pet.name, isOwner: _pet.isOwner)),
           ),
+          if (_pet.isOwner && !_pet.hasPassedAway)
+            ListTile(
+              leading: const Icon(Icons.card_giftcard),
+              title: Text(l10n.cardTitle),
+              subtitle: Text(l10n.cardHint),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                // Places visited count towards a milestone card; without them the other cards still work.
+                final visits = await PlacesApi.points().then((p) => p.visits).catchError((_) => 0);
+                if (mounted) _open(CardsScreen(pet: _pet, placesVisited: visits));
+              },
+            ),
           ListTile(
             leading: const Icon(Icons.favorite_border),
             title: Text(l10n.wishList),

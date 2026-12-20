@@ -32,6 +32,7 @@ class _AddPetScreenState extends State<AddPetScreen> {
   late String? _sex = widget.pet?.sex;
   late bool? _neutered = widget.pet?.neutered;
   late DateTime? _dateOfBirth = widget.pet?.dateOfBirth;
+  late DateTime? _joinedOn = widget.pet?.joinedOn;
   late DateTime? _deceasedAt = widget.pet?.deceasedAt;
   late bool _passedAway = widget.pet?.hasPassedAway ?? false;
 
@@ -54,6 +55,7 @@ class _AddPetScreenState extends State<AddPetScreen> {
       colour: _colour.text,
       neutered: _neutered,
       dateOfBirth: _dateOfBirth,
+      joinedOn: _joinedOn,
       weightKg: _weight.text,
       initialWeightKg: widget.pet?.weightKg?.toString(),
       microchip: _microchip.text,
@@ -162,6 +164,16 @@ class _AddPetScreenState extends State<AddPetScreen> {
                 onTap: () async {
                   final picked = await _pickDate(_dateOfBirth);
                   if (picked != null) setState(() => _dateOfBirth = picked);
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.joinedOn),
+                subtitle: Text(dateText(_joinedOn)),
+                trailing: const Icon(Icons.calendar_today),
+                onTap: () async {
+                  final picked = await _pickDate(_joinedOn);
+                  if (picked != null) setState(() => _joinedOn = picked);
                 },
               ),
               TextFormField(
