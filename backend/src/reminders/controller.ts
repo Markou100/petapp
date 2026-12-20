@@ -6,6 +6,7 @@ import { todayInAthens } from '../http/dates';
 import { isRealDate } from '../middleware/validate';
 import { AccessError, PetRequest, petRole, sendAccessError, withPetLocked } from '../pets/access';
 import { addDays, foodDates, nextAfterDone, RepeatKind } from './schedule';
+import { addWish } from '../shops/wishes';
 import { tellOthersRemindersChanged } from '../push/events';
 
 export const REMINDER_TYPES = ['food', 'medication', 'flea_tick', 'deworming', 'grooming', 'vaccination', 'custom'];
@@ -249,6 +250,8 @@ export const createReminder = async (req: PetRequest, res: Response) => {
          VALUES ($1, $2, ${columns.map((_, i) => `$${i + 3}`).join(', ')}) RETURNING *`,
         [req.petId, req.userId, ...columns.map((c) => read.values[c])]
       );
+      // The food a pet eats is something its owner wants offers for.
+      if (read.values.type === 'food') await addWish(client, req.petId!, req.userId!, 'product', String(read.values.title), 'food');
       await tellOthers(client, req.petId!, req.userId!);
       return created.rows[0];
     });

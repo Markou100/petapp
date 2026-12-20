@@ -5,6 +5,7 @@ import { pool } from './config/db';
 import { startDispatcher } from './push/dispatcher';
 import { createFcmSender } from './push/fcm';
 import { purgeReportLocations } from './qr/collar';
+import { announceOffers } from './shops/announce';
 
 let stopDispatcher: (() => void) | undefined;
 let server: ReturnType<ReturnType<typeof createApp>['listen']> | undefined;
@@ -22,6 +23,8 @@ async function start() {
     if (!env.firebase) console.log('Firebase is not configured; notifications wait in the queue and are dropped after two days');
     // Where finders were is removed after 30 days.
     setInterval(() => purgeReportLocations(pool).catch((error) => console.error('Location clean-up failed:', error.message)), 3600_000).unref();
+    // Offers that start today, or whose shop was just approved, are announced within minutes.
+    setInterval(() => announceOffers(pool).catch((error) => console.error('Announcing offers failed:', error.message)), 5 * 60_000).unref();
     stopDispatcher = startDispatcher(pool, env.firebase ? createFcmSender(env.firebase) : null);
   } catch (error) {
     console.error('Failed to start server:', error);

@@ -70,7 +70,7 @@ test('a session issued before the reset is refused with 401 invalid_token', asyn
   const me = await request(createApp()).get('/api/users/me').set({ Authorization: `Bearer ${oldToken}` });
   expect(me.status).toBe(401);
   expect(me.body.code).toBe('invalid_token');
-  const pets = await request(createApp()).get('/api/stores/favorites/discounts').set({ Authorization: `Bearer ${oldToken}` });
+  const pets = await request(createApp()).get('/api/shops/mine').set({ Authorization: `Bearer ${oldToken}` });
   expect(pets.status).toBe(401);
 });
 

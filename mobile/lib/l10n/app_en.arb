@@ -340,5 +340,58 @@
     }
   },
   "foundOpenMap": "Open the place on a map",
-  "retry": "Try again"
+  "retry": "Try again",
+  "navOffers": "Offers",
+  "wishList": "Wish list",
+  "wishListHint": "What you want offers for",
+  "wishExplain": "List what you want for {name}: a brand, a product or a type of item. You hear only about offers that match. Shops see how many owners want something, never who.",
+  "@wishExplain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wishKindBrand": "Brand",
+  "wishKindProduct": "Product",
+  "wishKindType": "Type of item",
+  "wishAddHint": "For example: Acana",
+  "wishFromFood": "From the food reminder",
+  "wishEmpty": "Nothing on the list yet",
+  "offersEmpty": "No offers match your wish lists right now. Add what you want to a pet's wish list and offers for it will appear here.",
+  "offersAnywhere": "All of Greece",
+  "offersNearby": "Only near me",
+  "offersNeedPlace": "The app needs your location to show only nearby shops",
+  "offerFor": "For {pets}",
+  "@offerFor": {
+    "placeholders": {
+      "pets": {
+        "type": "String"
+      }
+    }
+  },
+  "offerUntil": "Until {date}",
+  "@offerUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "offerShowCode": "Show this code at the till",
+  "offerCodeUsed": "This code has been used",
+  "offerHowInShop": "In the shop",
+  "offerHowShipped": "Shipped by the shop",
+  "offerHowDelivery": "Through a delivery service",
+  "offerOrder": "Order",
+  "offerCall": "Call {phone}",
+  "@offerCall": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "offerCoupon": "Coupon code",
+  "offerNoPayment": "The app does not take orders or payments. You deal with the shop directly."
 }

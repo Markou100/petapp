@@ -1,4 +1,6 @@
 import { Pool } from 'pg';
+import { todayInAthens } from '../http/dates';
+import { AUDIENCE_JOINS, running } from '../shops/matching';
 import { KINDS } from './kinds';
 import { sendAfter } from './quiet';
 
@@ -40,7 +42,7 @@ const PENDING = 'sent_at IS NULL AND failed_at IS NULL';
 
 // Whether this person should still get this notification: the kind is still switched on,
 // and, when it is about a pet, they still share that pet in the role the kind is for.
-async function stillEligible(pool: Pool, row: OutboxRow, disabledKinds: string[]): Promise<boolean> {
+async function stillEligible(pool: Pool, row: OutboxRow, disabledKinds: string[], at: Date): Promise<boolean> {
   const kind = KINDS[row.kind];
   if (!kind) return false;
   if (kind.switchable && disabledKinds.includes(row.kind)) return false;
@@ -50,6 +52,17 @@ async function stillEligible(pool: Pool, row: OutboxRow, disabledKinds: string[]
     const member = await pool.query('SELECT role FROM pet_members WHERE pet_id = $1 AND user_id = $2', [petId, row.user_id]);
     if (member.rows.length === 0) return false;
     if (kind.audience === 'owner' && member.rows[0].role !== 'owner') return false;
+  }
+  // An offer is for this person only while everything that made it theirs still holds: it is
+  // running, its shop approved, and a wish of a pet they own still matches within their reach.
+  const offerId = row.data?.offer_id;
+  if (row.kind === 'offer' && typeof offerId === 'string') {
+    const offer = await pool.query(
+      `SELECT 1 FROM offers o JOIN shops s ON s.id = o.shop_id ${AUDIENCE_JOINS}
+       WHERE o.id = $1 AND u.id = $2 AND ${running('$3')} LIMIT 1`,
+      [offerId, row.user_id, todayInAthens(at)]
+    );
+    if (offer.rows.length === 0) return false;
   }
   return true;
 }
@@ -110,7 +123,7 @@ export async function dispatchDue(
       quiet_end: String(settings?.quiet_end ?? '08:00').slice(0, 5),
     };
 
-    if (!(await stillEligible(pool, row, settings?.disabled_kinds ?? []))) {
+    if (!(await stillEligible(pool, row, settings?.disabled_kinds ?? [], clock()))) {
       await pool.query(
         `UPDATE push_outbox SET failed_at = $2, last_error = 'no longer eligible', claimed_until = NULL WHERE id = $1`,
         [row.id, clock()]
