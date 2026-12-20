@@ -8,7 +8,8 @@ const STATUSES = ['pending', 'approved', 'rejected', 'suspended'];
 const MAX_SHOPS_PER_PERSON = 5;
 const MAX_BRANDS = 100;
 // Changing one of these on an approved shop sends it back to be looked at again.
-const NEEDS_REVIEW = ['name', 'address', 'city'];
+// Where it is on the map counts too: that decides whose "nearby" it is, and where points are earned.
+const NEEDS_REVIEW = ['name', 'address', 'city', 'lat', 'lng'];
 
 const COLUMNS = 'id, name, description, address, city, postal_code, phone, website, hours, brands, lat, lng, status';
 

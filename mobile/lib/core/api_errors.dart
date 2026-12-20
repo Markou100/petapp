@@ -43,6 +43,10 @@ String errorText(AppLocalizations l10n, Object error) {
       return l10n.errFileRejected;
     case 'file_too_large':
       return l10n.errFileTooLarge;
+    case 'too_far':
+      return l10n.errTooFar;
+    case 'no_position':
+      return l10n.errNoPosition;
     case 'already_done':
       return l10n.errAlreadyDone;
     default:

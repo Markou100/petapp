@@ -1,25 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 
 import '../../core/api_errors.dart';
+import '../../core/location.dart';
+
+export '../../core/location.dart' show Place, phonePlace;
 import 'offer_detail_screen.dart';
 import 'offers_api.dart';
-
-typedef Place = ({double lat, double lng});
-
-/// Where the phone is, or null when it cannot or may not say.
-Future<Place?> phonePlace() async {
-  try {
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
-    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return null;
-    final position = await Geolocator.getCurrentPosition();
-    return (lat: position.latitude, lng: position.longitude);
-  } catch (_) {
-    return null;
-  }
-}
 
 /// The offers that answer the owner's wish lists. Nothing else is shown: no general advertising.
 class OffersScreen extends StatefulWidget {

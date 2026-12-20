@@ -16,6 +16,8 @@ export interface Env {
   uploadsDir: string;
   // The address people reach this server at; it goes into the links inside QR codes.
   publicUrl: string;
+  // Where the page behind a door sticker sends people to get the app, once there is one.
+  appInstallUrl?: string;
   // Present only when notifications through Firebase are set up.
   firebase?: { projectId: string; clientEmail: string; privateKey: string };
   redisUrl?: string;
@@ -100,7 +102,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 
   const termsVersion = source.TERMS_VERSION || '2026-12';
 
-  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, termsVersion, nodeEnv, smtpUrl, mailFrom, googleClientIds, appleClientIds, uploadsDir: path.resolve(source.UPLOADS_DIR || 'uploads'), firebase, publicUrl, redisUrl: source.REDIS_URL || undefined };
+  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, termsVersion, nodeEnv, smtpUrl, mailFrom, googleClientIds, appleClientIds, uploadsDir: path.resolve(source.UPLOADS_DIR || 'uploads'), firebase, publicUrl, appInstallUrl: source.APP_INSTALL_URL && /^https:\/\/\S+$/.test(source.APP_INSTALL_URL) ? source.APP_INSTALL_URL : undefined, redisUrl: source.REDIS_URL || undefined };
 }
 
 export const env = loadEnv();

@@ -13,6 +13,7 @@ import { publicQrRouter, vetCodesRouter } from './qr/routes';
 import { sendUnavailable } from './qr/pages';
 import { adminShopsRouter, offersRouter, reachRouter, shopOffersRouter, shopsRouter, wishesRouter } from './shops/routes';
 import notificationRoutes from './notifications/routes';
+import { adminPlacesRouter, checkinsRouter, listingsRouter, mapRouter, pointsRouter, publicPlacesRouter } from './places/routes';
 import { apiRateLimit } from './middleware/rateLimit';
 import { env } from './config/env';
 import { sendError } from './http/errors';
@@ -39,6 +40,7 @@ export function createApp(): express.Express {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/users/me/offer-reach', reachRouter);
+  app.use('/api/users/me/points', pointsRouter);
   app.use('/api/users', userRoutes);
   app.use('/api/pets', petRoutes);
   app.use('/api/invitations', invitationsRouter);
@@ -50,6 +52,10 @@ export function createApp(): express.Express {
   app.use('/api/vet-codes', vetCodesRouter);
   app.use('/api/shops', shopsRouter);
   app.use('/api/admin', adminShopsRouter);
+  app.use('/api/admin', adminPlacesRouter);
+  app.use('/api/listings', listingsRouter);
+  app.use('/api/map', mapRouter);
+  app.use('/api/checkins', checkinsRouter);
   app.use('/api/shop-offers', shopOffersRouter);
   app.use('/api/offers', offersRouter);
   app.use('/api/wishes', wishesRouter);
@@ -61,7 +67,8 @@ export function createApp(): express.Express {
 
   // Pages opened by scanning a code. Anything else under them is simply not available.
   app.use(publicQrRouter);
-  app.use(['/v', '/c'], (req, res) => sendUnavailable(req, res));
+  app.use(publicPlacesRouter);
+  app.use(['/v', '/c', '/p', '/media'], (req, res) => sendUnavailable(req, res));
 
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
     console.error('Unhandled error:', err);
