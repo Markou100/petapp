@@ -393,5 +393,85 @@
     }
   },
   "offerCoupon": "Coupon code",
-  "offerNoPayment": "The app does not take orders or payments. You deal with the shop directly."
+  "offerNoPayment": "The app does not take orders or payments. You deal with the shop directly.",
+  "mapAll": "All",
+  "mapShops": "Shops",
+  "mapPlaces": "Pet-friendly places",
+  "mapEmpty": "There are no shops or places listed yet",
+  "mapPoints": "{points} points · {visits} first visits",
+  "@mapPoints": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      },
+      "visits": {
+        "type": "int"
+      }
+    }
+  },
+  "mapScan": "Scan a door sticker",
+  "placeInside": "Pets are welcome inside too",
+  "placeOutside": "Pets are welcome outdoors only",
+  "placeWater": "Water bowl provided",
+  "placeSize": "Size limit: {limit}",
+  "@placeSize": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "placeVisited": "You have visited",
+  "placeDirections": "Directions",
+  "placeCall": "Call",
+  "placeReport": "Report a problem",
+  "placeReportHint": "What is wrong with this listing?",
+  "placeReportSend": "Send",
+  "placeReportThanks": "Thank you. We will look into it.",
+  "kindCafe": "Café",
+  "kindBar": "Bar",
+  "kindRestaurant": "Restaurant",
+  "kindOther": "Place",
+  "kindShop": "Pet shop",
+  "scanTitle": "Scan the sticker on the door",
+  "scanHint": "Your first visit to a place earns points. The phone must be at the place.",
+  "scanNotSticker": "This is not a PetApp sticker",
+  "scanNeedLocation": "The app needs your location to confirm you are at the place",
+  "scanAwarded": "+{points} points",
+  "@scanAwarded": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "scanWelcome": "Welcome to {name}!",
+  "@scanWelcome": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanAlready": "You have already visited {name}. Points are earned on the first visit only.",
+  "@scanAlready": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanTotal": "You have {total} points",
+  "@scanTotal": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "scanFeedback": "Was it pet-friendly as described?",
+  "scanAgain": "Scan another",
+  "errTooFar": "You need to be at the place to check in",
+  "errNoPosition": "This listing has no place on the map yet",
+  "errStickerUnknown": "That sticker is not in use"
 }

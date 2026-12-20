@@ -50,11 +50,11 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>PetApp needs access to your photo library to upload pet photos and attachments</string>
 	<key>NSCameraUsageDescription</key>
-	<string>PetApp needs camera access to take photos of your pets</string>
+	<string>PetApp uses the camera to take photos of your pets and to scan door stickers</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>PetApp needs your location to find nearby pet services</string>
+	<string>PetApp uses your location to show nearby shops and pet-friendly places and to confirm a visit</string>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>PetApp needs your location to find nearby pet services</string>
+	<string>PetApp uses your location to show nearby shops and pet-friendly places and to confirm a visit</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
