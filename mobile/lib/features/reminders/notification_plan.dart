@@ -33,24 +33,61 @@ int notificationIdFor(String reminderId) {
   return hash % 0x7ffffffe;
 }
 
+String payloadOf(Reminder reminder) => '${reminder.id}|${dayText(reminder.nextDue!)}';
+
 /// What to schedule for these reminders: one notification for each that is still
 /// to come. Overdue and finished reminders get none; they are shown in the app.
-List<PlannedNotification> planNotifications(List<Reminder> reminders, DateTime now) {
+List<PlannedNotification> planNotifications(List<Reminder> reminders, DateTime now) =>
+    planWithSnoozes(reminders, now, const {}).plan;
+
+/// The plan, taking snoozes into account, and the snoozes still worth keeping.
+///
+/// [snoozes] maps a notification's payload (reminder and occurrence) to the moment it
+/// was postponed to. A snoozed occurrence is raised at that moment instead. A snooze
+/// is dropped once its moment has passed, or once the reminder has moved on to
+/// another occurrence (it was done) or no longer exists.
+({List<PlannedNotification> plan, Map<String, DateTime> snoozes}) planWithSnoozes(
+  List<Reminder> reminders,
+  DateTime now,
+  Map<String, DateTime> snoozes,
+) {
   final plan = <PlannedNotification>[];
-  for (final reminder in reminders) {
-    final when = reminder.dueMoment;
-    if (when == null || !when.isAfter(now)) continue;
+  final kept = <String, DateTime>{};
+  final usedIds = <int>{};
+
+  // Ids are handed out in a fixed order so the same reminder keeps the same number.
+  final ordered = reminders.where((r) => r.nextDue != null).toList()..sort((a, b) => a.id.compareTo(b.id));
+
+  for (final reminder in ordered) {
+    final payload = payloadOf(reminder);
+    final snoozedTo = snoozes[payload];
+    DateTime? when;
+    if (snoozedTo != null && snoozedTo.isAfter(now)) {
+      when = snoozedTo;
+      kept[payload] = snoozedTo;
+    } else if (reminder.dueMoment!.isAfter(now)) {
+      when = reminder.dueMoment;
+    }
+    if (when == null) continue;
+
+    // Two ids can, rarely, hash to the same number; the second takes the next free one.
+    var id = notificationIdFor(reminder.id);
+    while (!usedIds.add(id)) {
+      id = (id + 1) % 0x7ffffffe;
+    }
+
     plan.add(PlannedNotification(
-      id: notificationIdFor(reminder.id),
+      id: id,
       reminderId: reminder.id,
       when: when,
       title: reminder.title,
       body: reminder.petName,
-      payload: '${reminder.id}|${dayText(reminder.nextDue!)}',
+      payload: payload,
     ));
   }
+
   plan.sort((a, b) => a.when.compareTo(b.when));
-  return plan;
+  return (plan: plan, snoozes: kept);
 }
 
 /// The reminder id and due date a notification carries, or null when it carries neither.

@@ -2,6 +2,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'package:petapp/l10n/app_localizations.dart';
+
 import '../features/reminders/notification_plan.dart';
 
 /// What the notification's buttons are called, in the app's language.
@@ -13,6 +15,9 @@ class NotificationLabels {
   const NotificationLabels({required this.done, required this.snooze, required this.channel});
 }
 
+NotificationLabels notificationLabels(AppLocalizations l10n) =>
+    NotificationLabels(done: l10n.remDone, snooze: l10n.remSnooze, channel: l10n.reminders);
+
 /// Raises reminders on the phone itself, so they fire with no connection.
 class NotificationService {
   static final _notifications = FlutterLocalNotificationsPlugin();
@@ -23,6 +28,8 @@ class NotificationService {
 
   static NotificationLabels labels = const NotificationLabels(done: 'Done', snooze: 'Snooze 1 hour', channel: 'Reminders');
 
+  /// Sets up notifications. Safe to call again, for example after the language changes,
+  /// so the buttons are named in the new language.
   static Future<void> init() async {
     tz_data.initializeTimeZones();
 
@@ -110,19 +117,6 @@ class NotificationService {
     for (final item in plan) {
       await _scheduleOne(item.id, item.title, item.body, item.when, item.payload);
     }
-  }
-
-  /// Raises the same notification again in an hour. Only on this phone.
-  static Future<void> snooze(String payload, {String title = 'PetApp'}) async {
-    final parsed = parsePayload(payload);
-    if (parsed == null) return;
-    await _scheduleOne(
-      notificationIdFor(parsed.$1),
-      title,
-      '',
-      DateTime.now().add(const Duration(hours: 1)),
-      payload,
-    );
   }
 
   static Future<void> cancelAll() => _notifications.cancelAll();

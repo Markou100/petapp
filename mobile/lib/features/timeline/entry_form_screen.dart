@@ -15,6 +15,7 @@ import '../../core/navigation.dart';
 import '../pets/pet_model.dart';
 import 'timeline_api.dart';
 import 'timeline_models.dart';
+import '../reminders/reminders_store.dart' show refreshReminders;
 
 /// One timeline entry: a form for owners, the same fields read-only for carers.
 class EntryFormScreen extends StatefulWidget {
@@ -101,10 +102,15 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
             _entry = created;
             _type = created.type;
           });
+          // A next-due date makes or moves a reminder; the phone reschedules from the new list.
+          refreshReminders(context);
         }
       } else {
         await TimelineApi.update(_entry!.id, body..remove('type'));
-        if (mounted) popIfCurrent(context);
+        if (mounted) {
+          refreshReminders(context);
+          popIfCurrent(context);
+        }
       }
     });
   }
@@ -129,7 +135,10 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     if (ok != true) return;
     await _run(() async {
       await TimelineApi.delete(_entry!.id);
-      if (mounted) popIfCurrent(context);
+      if (mounted) {
+        refreshReminders(context);
+        popIfCurrent(context);
+      }
     });
   }
 

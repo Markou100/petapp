@@ -142,7 +142,9 @@ class _ReminderFormScreenState extends State<ReminderFormScreen> {
       if (_isNew) {
         await RemindersApi.create(widget.pet.id, body);
       } else {
-        await RemindersApi.update(widget.reminder!.id, body..remove('type'));
+        // Only what was changed here is sent.
+        final changes = reminderChanges(widget.reminder!, body);
+        if (changes.isNotEmpty) await RemindersApi.update(widget.reminder!.id, changes);
       }
       await store.load();
       if (mounted) popIfCurrent(context);
@@ -289,6 +291,7 @@ class _ReminderFormScreenState extends State<ReminderFormScreen> {
                 },
               ),
               TextFormField(
+                key: const Key('reminder-notes'),
                 controller: _notes,
                 enabled: !_busy,
                 maxLines: 3,

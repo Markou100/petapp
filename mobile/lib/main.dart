@@ -13,9 +13,17 @@ import 'package:petapp/l10n/app_localizations.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await NotificationService.init();
   final localeProvider = LocaleProvider();
   await localeProvider.load();
+
+  // The notification buttons are named in the app's language, and renamed when it changes.
+  Future<void> setUpNotifications() async {
+    NotificationService.labels = notificationLabels(lookupAppLocalizations(localeProvider.locale));
+    await NotificationService.init();
+  }
+
+  await setUpNotifications();
+  localeProvider.addListener(setUpNotifications);
 
   // One list of reminders for the whole app. Whenever it loads, the phone's
   // notifications are rescheduled from it.
@@ -32,7 +40,7 @@ void main() async {
             // The reminder stays due; the app shows it when opened.
           }
         },
-        snooze: NotificationService.snooze,
+        snooze: reminders.snooze,
       );
 
   runApp(MyApp(localeProvider: localeProvider, reminders: reminders));

@@ -73,7 +73,12 @@ class _RemindersScreenState extends State<RemindersScreen> {
         _showError(e);
         return;
       }
-      if (!mounted || owned.isEmpty) return;
+      if (!mounted) return;
+      if (owned.isEmpty) {
+        // Reminders are added to a pet you own; with none, say what to do first.
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.homeNoPets)));
+        return;
+      }
       pet = owned.length == 1
           ? owned.first
           : await showModalBottomSheet<Pet>(
@@ -131,10 +136,16 @@ class _RemindersScreenState extends State<RemindersScreen> {
     if (!store.loaded) {
       body = const Center(child: CircularProgressIndicator());
     } else if (groups.all.isEmpty) {
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(store.error != null ? errorText(l10n, store.error!) : l10n.remNone),
+      // Pulling down retries, also after a failed load.
+      body = RefreshIndicator(
+        onRefresh: store.load,
+        child: ListView(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(child: Text(store.error != null ? errorText(l10n, store.error!) : l10n.remNone)),
+            ),
+          ],
         ),
       );
     } else {

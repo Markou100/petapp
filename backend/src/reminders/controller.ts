@@ -52,8 +52,9 @@ export const remindersOfPets = async (db: Queryable, petIds: string[]) =>
     presentReminder
   );
 
+// A whole number of zero or more, as a number or as digits. Anything else is null.
 function wholeNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isInteger(value)) return value;
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0) return value;
   if (typeof value === 'string' && /^\d+$/.test(value.trim())) return Number(value.trim());
   return null;
 }
@@ -157,8 +158,12 @@ function readReminder(body: any, current?: any): { error: string } | { values: R
   if (has('next_due_on') || !current) {
     const value = body.next_due_on;
     if (typeof value !== 'string' || !isRealDate(value)) return { error: 'next_due_on must be a date (YYYY-MM-DD)' };
-    if (value > addDays(today, 365 * 5)) return { error: 'next_due_on is too far in the future' };
-    if (value < addDays(today, -366)) return { error: 'next_due_on is too long ago' };
+    // The limits are for a date being chosen. The date a reminder already has is
+    // accepted back as it is, however old, so an old reminder can still be edited.
+    if (value !== current?.next_due_on) {
+      if (value > addDays(today, 365 * 5)) return { error: 'next_due_on is too far in the future' };
+      if (value < addDays(today, -366)) return { error: 'next_due_on is too long ago' };
+    }
     values.next_due_on = value;
   }
 
@@ -181,10 +186,16 @@ function readReminder(body: any, current?: any): { error: string } | { values: R
     return { error: 'repeat_every is required when repeating every N days' };
   }
 
-  // A monthly reminder remembers its day of the month.
+  // A monthly reminder remembers its day of the month. It is set when the reminder is
+  // created, when its date is really changed, or when it becomes monthly, and not when
+  // a form merely sends the same date back, which would turn "the 31st" into "the 28th".
   const dueOn = (values.next_due_on ?? current?.next_due_on) as string | null;
   if (repeat === 'monthly') {
-    if ((has('next_due_on') || has('repeat_kind') || !current) && dueOn) values.anchor_day = Number(dueOn.slice(8, 10));
+    const dateChanged = values.next_due_on !== undefined && values.next_due_on !== current?.next_due_on;
+    const becameMonthly = current?.repeat_kind !== 'monthly';
+    if (dueOn && (!current || dateChanged || becameMonthly || current.anchor_day == null)) {
+      values.anchor_day = Number(dueOn.slice(8, 10));
+    }
   } else if (current?.anchor_day != null) {
     values.anchor_day = null;
   }
@@ -209,13 +220,14 @@ export const listReminders = async (req: PetRequest, res: Response) => {
     if (!(await petRole(pool, req.userId!, petId))) return sendError(res, 404, 'not_found', 'Not found');
   }
 
-  // Only reminders of pets the caller shares, and only those still to come.
+  // Only reminders of pets the caller shares, and only those still to come. A pet that
+  // has passed away keeps its reminders in the database but they stop being shown or raised.
   const result = await pool.query(
     `SELECT r.*, p.name AS pet_name, m.role
      FROM reminders r
      JOIN pets p ON p.id = r.pet_id
      JOIN pet_members m ON m.pet_id = r.pet_id AND m.user_id = $1
-     WHERE r.next_due_on IS NOT NULL AND ($2::uuid IS NULL OR r.pet_id = $2)
+     WHERE r.next_due_on IS NOT NULL AND p.deceased_at IS NULL AND ($2::uuid IS NULL OR r.pet_id = $2)
      ORDER BY r.next_due_on, r.time_of_day, r.created_at`,
     [req.userId, petId ?? null]
   );
@@ -316,9 +328,12 @@ export async function completeReminder(client: PoolClient, reminder: any, userId
       startedOn: today,
       remindDaysBefore: reminder.remind_days_before,
     });
+    // Never today again: a bag that lasts a day or two would otherwise stay "due" after
+    // being restarted, and a second tap would restart it once more.
+    const tomorrow = addDays(today, 1);
     await client.query('UPDATE reminders SET food_started_on = $1, next_due_on = $2, updated_at = NOW() WHERE id = $3', [
       today,
-      dates.dueOn,
+      dates.dueOn > today ? dates.dueOn : tomorrow,
       reminder.id,
     ]);
   } else {

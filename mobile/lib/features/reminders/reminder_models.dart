@@ -135,6 +135,29 @@ Map<String, dynamic> reminderRequest({
   return body;
 }
 
+/// The fields of [body] that differ from what [original] already has. Sending only
+/// these means a save never pushes back a date that someone else has moved on in
+/// the meantime, and never resets what the person did not touch.
+Map<String, dynamic> reminderChanges(Reminder original, Map<String, dynamic> body) {
+  final before = reminderRequest(
+    type: original.type,
+    title: original.title,
+    notes: original.notes,
+    hour: original.hour,
+    minute: original.minute,
+    nextDue: original.nextDue,
+    repeatKind: original.repeatKind,
+    repeatEvery: original.repeatEvery?.toString(),
+    bagKg: original.foodBagGrams == null ? null : (original.foodBagGrams! / 1000).toString(),
+    dailyGrams: original.foodDailyGrams?.toString(),
+    remindDaysBefore: original.remindDaysBefore.toString(),
+  );
+  return {
+    for (final entry in body.entries)
+      if (entry.key != 'type' && entry.value != before[entry.key]) entry.key: entry.value,
+  };
+}
+
 enum ReminderProblem { titleNeeded, bagNeeded, portionNeeded, portionAboveBag, repeatDaysNeeded }
 
 /// What stops a reminder from being saved, or null when it is fine.
