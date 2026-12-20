@@ -15,7 +15,8 @@ const REQUIRED = ['name', 'species'];
 
 // What a client sees for a pet row.
 export function presentPet(row: any, extra: Record<string, unknown> = {}) {
-  const { photo_file_id, ...pet } = row;
+  // Who chose to show a phone number on the collar page is kept for the server's own use.
+  const { photo_file_id, collar_phone_by, ...pet } = row;
   return { ...pet, photo_url: photo_file_id ? `/api/files/${photo_file_id}` : null, ...extra };
 }
 

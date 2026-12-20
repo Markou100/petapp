@@ -29,6 +29,14 @@ export async function revokeInvitationsBy(client: PoolClient, petId: string, use
   );
 }
 
+// What a person set up as an owner ends when they stop being one: the vet links they made
+// stop for good (they do not come back if the person is made an owner again), and a phone
+// number they chose to show on the collar page comes down.
+async function endOwnerExtras(client: PoolClient, petId: string, userId: string): Promise<void> {
+  await client.query('UPDATE vet_codes SET cancelled_at = NOW() WHERE pet_id = $1 AND created_by = $2 AND cancelled_at IS NULL', [petId, userId]);
+  await client.query('UPDATE pets SET collar_phone = NULL, collar_phone_by = NULL WHERE id = $1 AND collar_phone_by = $2', [petId, userId]);
+}
+
 async function requireAnOwner(client: PoolClient, petId: string): Promise<void> {
   const owners = await client.query("SELECT 1 FROM pet_members WHERE pet_id = $1 AND role = 'owner' LIMIT 1", [petId]);
   if (owners.rows.length === 0) throw new MemberError('last_owner');
@@ -46,6 +54,7 @@ export async function removeMember(pool: Pool, petId: string, actorId: string, u
     await requireAnOwner(client, petId);
 
     await revokeInvitationsBy(client, petId, userId);
+    await endOwnerExtras(client, petId, userId);
   });
 }
 
@@ -58,6 +67,9 @@ export async function setMemberRole(pool: Pool, petId: string, actorId: string, 
     if (updated.rows.length === 0) throw new MemberError('not_found');
     await requireAnOwner(client, petId);
 
-    if (role !== 'owner') await revokeInvitationsBy(client, petId, userId);
+    if (role !== 'owner') {
+      await revokeInvitationsBy(client, petId, userId);
+      await endOwnerExtras(client, petId, userId);
+    }
   });
 }

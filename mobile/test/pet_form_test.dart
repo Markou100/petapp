@@ -88,8 +88,12 @@ void main() {
     await tester.pumpWidget(app(PetDetailScreen(pet: pet('owner'))));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.edit), findsOneWidget);
+    expect(find.text('Εμφάνιση σε κτηνίατρο'), findsOneWidget);
+    // The list is long; the last actions are built once scrolled to.
+    await tester.scrollUntilVisible(find.text('Διαγραφή κατοικιδίου'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Διαγραφή κατοικιδίου'), findsOneWidget);
     expect(find.text('Κοινή χρήση'), findsOneWidget);
+    expect(find.text('Κωδικός κολάρου'), findsOneWidget);
   });
 
   testWidgets('a carer sees no edit or delete action, and a shared label', (tester) async {
@@ -98,7 +102,10 @@ void main() {
     expect(find.byIcon(Icons.edit), findsNothing);
     expect(find.text('Διαγραφή κατοικιδίου'), findsNothing);
     expect(find.text('Κοινόχρηστο με εσάς'), findsOneWidget);
+    expect(find.text('Εμφάνιση σε κτηνίατρο'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Αποχώρηση από αυτό το κατοικίδιο'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Αποχώρηση από αυτό το κατοικίδιο'), findsOneWidget);
+    expect(find.text('Κωδικός κολάρου'), findsOneWidget);
   });
 
   testWidgets('a pet that has passed away says so', (tester) async {

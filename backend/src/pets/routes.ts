@@ -8,6 +8,7 @@ import { requirePet } from './access';
 import { petSharingRouter } from './sharing-routes';
 import { petTimelineRouter } from '../timeline/routes';
 import { petRemindersRouter } from '../reminders/routes';
+import { petQrRouter } from '../qr/routes';
 
 const router = Router();
 
@@ -41,5 +42,6 @@ router.delete(
 router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petSharingRouter);
 router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petTimelineRouter);
 router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petRemindersRouter);
+router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petQrRouter);
 
 export default router;
