@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/notification_service.dart';
+import '../../core/push_service.dart';
 import '../reminders/reminders_store.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 import '../home/home_screen.dart';
@@ -23,6 +24,8 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     WidgetsBinding.instance.addObserver(this);
     // Ask once, where it makes sense: the person is signed in and about to see reminders.
     NotificationService.requestPermissions();
+    // Signed in: tell the server where to reach this phone.
+    PushHolder.coordinator?.onSignedIn();
   }
 
   @override

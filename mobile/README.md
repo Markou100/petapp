@@ -54,3 +54,21 @@ The sign-up screen links to the privacy terms. Pass their address when building:
 ## Biometric unlock
 
 Owners can turn on fingerprint or face unlock in Settings. The app then asks when it is opened, and again after five minutes in the background.
+
+## Notifications from the server
+
+The server tells phones when someone joins a pet you own, and quietly when a shared reminder changes. This needs a Firebase project, which only the project's owner can create. Until the app is built with its settings, everything else works and reminders still fire on the phone.
+
+1. Create a Firebase project and add an Android app (the package name) and an iOS app (the bundle identifier).
+2. iOS only: upload an Apple Push Notifications key in the Firebase console, and add the "Push Notifications" capability and the "Remote notifications" background mode to the Runner target in Xcode.
+3. Build with the four values from the Firebase console:
+
+```bash
+flutter build apk \
+  --dart-define=FIREBASE_PROJECT_ID=... \
+  --dart-define=FIREBASE_APP_ID=... \
+  --dart-define=FIREBASE_API_KEY=... \
+  --dart-define=FIREBASE_SENDER_ID=...
+```
+
+`FIREBASE_APP_ID` differs between the Android and iOS apps. On the server, set `FIREBASE_SERVICE_ACCOUNT` (see `backend/README.md`).

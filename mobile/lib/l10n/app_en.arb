@@ -275,5 +275,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "notifSettings": "Notifications",
+  "notifPetShared": "Someone joins a pet of yours",
+  "notifOffer": "Offers matching your wish list",
+  "notifLostNearby": "A pet is missing near you",
+  "notifOwnPet": "News about your own missing pet",
+  "notifQuietHours": "Quiet hours",
+  "notifQuietHint": "Offers and other notifications that can wait are held until quiet hours end. News about your own missing pet always comes through.",
+  "notifFrom": "From",
+  "notifUntil": "Until"
 }

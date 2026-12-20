@@ -9,6 +9,7 @@ import 'core/notification_service.dart';
 import 'core/locale_provider.dart';
 import 'features/reminders/notification_plan.dart';
 import 'features/reminders/reminders_store.dart';
+import 'core/push_service.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 
 void main() async {
@@ -42,6 +43,15 @@ void main() async {
         },
         snooze: reminders.snooze,
       );
+
+  // Notifications from the server, when the app was built with Firebase settings.
+  // A quiet "reminders changed" message makes this phone refresh and reschedule.
+  final push = await startPush(
+    reloadReminders: reminders.load,
+    locale: () => localeProvider.locale.languageCode,
+  );
+  PushHolder.coordinator = push;
+  AuthProvider.beforeSignOut = push == null ? null : push.onSignedOut;
 
   runApp(MyApp(localeProvider: localeProvider, reminders: reminders));
   NotificationService.deliverLaunchAction();

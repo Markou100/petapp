@@ -63,6 +63,7 @@ It is not a medical record system. The state registry (pet.gov.gr, ΕΜΖΣ) alr
 
 ## Rules
 
+- Phones supported: iPhones on iOS 15 or later (iPhone 6s and newer). Agreed on 2026-12-20; the notification service needs it.
 - No claim of government approval or connection. The app may store a file the owner exports from gov.gr; it does not present itself as official.
 - No diagnosis and no treatment advice. Show a medical disclaimer wherever health data appears.
 - Treat owner and pet health data as GDPR-sensitive: consent at sign-up, account deletion, data export, and no public file URLs.
