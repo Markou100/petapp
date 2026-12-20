@@ -16,9 +16,11 @@ export function text(value: unknown, name: string, max: number, required = false
 export function httpsUrl(value: unknown, name: string): string | null | FieldError {
   const read = text(value, name, 500);
   if (read === null || typeof read !== 'string') return read;
+  // Written out in full: "https:example.com" is accepted by some readers and refused by others.
+  if (!/^https:\/\/[^\s/?#]+/.test(read)) return { error: `${name} must start with https://` };
   try {
     const url = new URL(read);
-    if (url.protocol !== 'https:') return { error: `${name} must start with https://` };
+    if (url.protocol !== 'https:' || !url.hostname) return { error: `${name} must start with https://` };
     return read;
   } catch {
     return { error: `${name} must be a web address` };

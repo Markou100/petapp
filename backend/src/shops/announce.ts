@@ -11,30 +11,32 @@ import { AUDIENCE_JOINS, running } from './matching';
 // Someone over the cap is not told, but still finds the offer in the app.
 export async function announceOffers(pool: Pool, now: Date = new Date()): Promise<number> {
   const today = todayInAthens(now);
-  const client = await pool.connect();
   let announced = 0;
-  try {
-    await client.query('BEGIN');
-    // Held while they are announced, so two servers never announce the same offer.
-    const due = await client.query(
-      `SELECT o.id, o.title, o.discount, s.name AS shop
-       FROM offers o JOIN shops s ON s.id = o.shop_id
-       WHERE o.announced_at IS NULL AND ${running('$1')}
-       ORDER BY o.created_at LIMIT 50 FOR UPDATE OF o SKIP LOCKED`,
-      [today]
-    );
-    for (const offer of due.rows) {
+  // One offer at a time, each in its own short transaction.
+  for (let i = 0; i < 50; i++) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Held while it is announced, so two servers never announce the same offer.
+      const due = await client.query(
+        `SELECT o.id, o.title, o.discount, s.name AS shop
+         FROM offers o JOIN shops s ON s.id = o.shop_id
+         WHERE o.announced_at IS NULL AND ${running('$1')}
+         ORDER BY o.created_at LIMIT 1 FOR UPDATE OF o SKIP LOCKED`,
+        [today]
+      );
+      const offer = due.rows[0];
+      if (!offer) {
+        await client.query('COMMIT');
+        return announced;
+      }
+      // Always in the same order, so two announcers never wait on each other.
       const people = await client.query(
-        `SELECT DISTINCT u.id FROM offers o JOIN shops s ON s.id = o.shop_id ${AUDIENCE_JOINS} WHERE o.id = $1`,
+        `SELECT DISTINCT u.id FROM offers o JOIN shops s ON s.id = o.shop_id ${AUDIENCE_JOINS} WHERE o.id = $1 ORDER BY u.id`,
         [offer.id]
       );
       for (const person of people.rows) {
-        const first = await client.query(
-          `INSERT INTO offer_events (offer_id, user_id, kind) VALUES ($1, $2, 'told') ON CONFLICT DO NOTHING RETURNING user_id`,
-          [offer.id, person.id]
-        );
-        if (first.rows.length === 0) continue;
-        await notify(
+        const queued = await notify(
           client,
           [person.id],
           {
@@ -45,16 +47,20 @@ export async function announceOffers(pool: Pool, now: Date = new Date()): Promis
           },
           now
         );
+        // Counted for the shop only when a notification really went into the queue.
+        if (queued > 0) {
+          await client.query(`INSERT INTO offer_events (offer_id, user_id, kind) VALUES ($1, $2, 'told') ON CONFLICT DO NOTHING`, [offer.id, person.id]);
+        }
       }
       await client.query('UPDATE offers SET announced_at = $2 WHERE id = $1', [offer.id, now]);
+      await client.query('COMMIT');
       announced += 1;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
     }
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
   }
   return announced;
 }

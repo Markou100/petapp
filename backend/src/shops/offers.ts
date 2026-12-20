@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { Response } from 'express';
+import { PoolClient } from 'pg';
 import { pool } from '../config/db';
 import { sendError } from '../http/errors';
 import { todayInAthens } from '../http/dates';
@@ -53,7 +54,7 @@ function readOffer(body: any, current: any = {}): Record<string, unknown> | Fiel
     values[key] = value;
   }
   if ((values.ends_on as string) < (values.starts_on as string)) return { error: 'ends_on is before starts_on' };
-  if ((values.ends_on as string) > addDays(values.starts_on as string, MAX_DAYS)) return { error: `An offer runs for at most ${MAX_DAYS} days` };
+  if ((values.ends_on as string) > addDays(values.starts_on as string, MAX_DAYS - 1)) return { error: `An offer runs for at most ${MAX_DAYS} days` };
 
   const how = pick('how');
   if (typeof how !== 'string' || !HOWS.includes(how)) return { error: 'how must be in_shop, shipped or delivery' };
@@ -68,6 +69,39 @@ function readOffer(body: any, current: any = {}): Record<string, unknown> | Fiel
   if (how === 'delivery' && !link) return { error: 'An offer through a delivery service needs the link to its page' };
   if (how === 'shipped' && !link && !contact) return { error: 'A shipped offer needs a link or a phone number to order from' };
   return values;
+}
+
+const FULL = `A shop can have at most ${MAX_OPEN_OFFERS} offers running or scheduled`;
+
+const openOffers = async (client: PoolClient, shopId: string, today: string, except: string | null): Promise<number> =>
+  (
+    await client.query(
+      'SELECT count(*)::int AS n FROM offers WHERE shop_id = $1 AND withdrawn_at IS NULL AND ends_on >= $2::date AND ($3::uuid IS NULL OR id <> $3)',
+      [shopId, today, except]
+    )
+  ).rows[0].n;
+
+// Runs a change to a shop's offers while holding the shop, after checking again that the
+// caller still keeps it. Changes to one shop's offers run one at a time, so its limit holds.
+// Returns null when the caller does not (or no longer) keep the shop.
+async function inShop<T>(req: AuthRequest, shopId: string, work: (client: PoolClient) => Promise<T>): Promise<T | null> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const shop = (await client.query('SELECT owner_id FROM shops WHERE id = $1 FOR UPDATE', [shopId])).rows[0];
+    if (!shop || (shop.owner_id !== req.userId && req.userRole !== 'admin')) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 const stats = `
@@ -89,14 +123,16 @@ export const createOffer = async (req: AuthRequest, res: Response) => {
   const today = todayInAthens();
   if ((values.ends_on as string) < today) return sendError(res, 400, 'validation_failed', 'ends_on has already passed');
 
-  const open = await pool.query('SELECT count(*)::int AS n FROM offers WHERE shop_id = $1 AND withdrawn_at IS NULL AND ends_on >= $2::date', [req.params.id, today]);
-  if (open.rows[0].n >= MAX_OPEN_OFFERS) return sendError(res, 400, 'validation_failed', `A shop can have at most ${MAX_OPEN_OFFERS} offers running or scheduled`);
-
   const keys = Object.keys(values);
-  const made = await pool.query(
-    `INSERT INTO offers AS o (shop_id, ${keys.join(', ')}) VALUES ($1, ${keys.map((_, i) => `$${i + 2}`).join(', ')}) RETURNING ${COLUMNS}`,
-    [req.params.id, ...keys.map((k) => values[k])]
-  );
+  const made = await inShop(req, req.params.id, async (client) => {
+    if ((await openOffers(client, req.params.id, today, null)) >= MAX_OPEN_OFFERS) return 'full' as const;
+    return client.query(
+      `INSERT INTO offers AS o (shop_id, ${keys.join(', ')}) VALUES ($1, ${keys.map((_, i) => `$${i + 2}`).join(', ')}) RETURNING ${COLUMNS}`,
+      [req.params.id, ...keys.map((k) => values[k])]
+    );
+  });
+  if (made === null) return sendError(res, 404, 'not_found', 'Not found');
+  if (made === 'full') return sendError(res, 400, 'validation_failed', FULL);
   // Owners who want it hear at once (if the shop is approved and the offer has started).
   await announceOffers(pool).catch((error) => console.error('Announcing offers failed:', error.message));
   res.status(201).json(present(made.rows[0], today));
@@ -115,11 +151,18 @@ export const updateOffer = async (req: AuthRequest, res: Response) => {
   const values = readOffer(req.body, current);
   if (isError(values)) return sendError(res, 400, 'validation_failed', values.error);
   const keys = Object.keys(values);
-  const updated = await pool.query(
-    `UPDATE offers AS o SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')}, updated_at = NOW() WHERE o.id = $1 RETURNING ${COLUMNS}`,
-    [current.id, ...keys.map((k) => values[k])]
-  );
-  res.json(present(updated.rows[0], todayInAthens()));
+  const today = todayInAthens();
+  const updated = await inShop(req, current.shop_id, async (client) => {
+    // Bringing an ended offer back counts against the limit like a new one.
+    if ((values.ends_on as string) >= today && (await openOffers(client, current.shop_id, today, current.id)) >= MAX_OPEN_OFFERS) return 'full' as const;
+    return client.query(
+      `UPDATE offers AS o SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')}, updated_at = NOW() WHERE o.id = $1 AND o.withdrawn_at IS NULL RETURNING ${COLUMNS}`,
+      [current.id, ...keys.map((k) => values[k])]
+    );
+  });
+  if (updated === null || (updated !== 'full' && updated.rows.length === 0)) return sendError(res, 404, 'not_found', 'Not found');
+  if (updated === 'full') return sendError(res, 400, 'validation_failed', FULL);
+  res.json(present(updated.rows[0], today));
 };
 
 export const withdrawOffer = async (req: AuthRequest, res: Response) => {
@@ -165,7 +208,7 @@ export const getMyOffer = async (req: AuthRequest, res: Response) => {
   let mine = (await pool.query('SELECT code, redeemed_at FROM offer_codes WHERE offer_id = $1 AND user_id = $2', [offer.id, req.userId])).rows[0];
   for (let attempt = 0; !mine && attempt < 5; attempt++) {
     // A clash with another person's code for the same offer just means trying another.
-    await pool.query('INSERT INTO offer_codes (offer_id, user_id, code) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [offer.id, req.userId, newCode()]);
+    await pool.query('INSERT INTO offer_codes (offer_id, shop_id, user_id, code) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [offer.id, offer.shop_id, req.userId, newCode()]);
     mine = (await pool.query('SELECT code, redeemed_at FROM offer_codes WHERE offer_id = $1 AND user_id = $2', [offer.id, req.userId])).rows[0];
   }
   res.json({ ...offer, code: mine?.code, code_used: Boolean(mine?.redeemed_at) });
@@ -187,7 +230,7 @@ export const redeemCode = async (req: AuthRequest, res: Response) => {
     await pool.query(
       `SELECT c.offer_id, c.user_id, c.redeemed_at, o.title, o.discount FROM offer_codes c
        JOIN offers o ON o.id = c.offer_id JOIN shops s ON s.id = o.shop_id
-       WHERE o.shop_id = $1 AND c.code = $2 AND ${running('$3')}`,
+       WHERE c.shop_id = $1 AND c.code = $2 AND o.how = 'in_shop' AND ${running('$3')}`,
       [req.params.id, code, todayInAthens()]
     )
   ).rows[0];
@@ -210,7 +253,12 @@ export const demand = async (req: AuthRequest, res: Response) => {
      FROM wish_items w
      JOIN pets p ON p.id = w.pet_id AND p.deceased_at IS NULL
      JOIN pet_members m ON m.pet_id = p.id AND m.role = 'owner'
-     GROUP BY w.kind, w.norm ORDER BY owners DESC, min(w.text) LIMIT 100`
+     GROUP BY w.kind, w.norm
+     -- What an owner typed onto a wish list is shown from the first owner. A name the app took
+     -- from a food reminder is free text the owner never chose to share: it shows only once
+     -- two owners have the same one.
+     HAVING count(DISTINCT m.user_id) >= 2 OR bool_or(w.source = 'manual')
+     ORDER BY owners DESC, min(w.text) LIMIT 100`
   );
   res.json(rows.rows);
 };

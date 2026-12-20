@@ -8,6 +8,7 @@ import { normalise } from './text';
 
 const KINDS = ['brand', 'product', 'type'];
 const MAX_PER_PET = 50;
+const GENERIC_FOOD = ['τροφη', 'φαγητο', 'food', 'ξηρα τροφη', 'dry food', 'κροκετα', 'κροκετεσ'];
 const COLUMNS = 'id, pet_id, kind, text, source, created_at';
 
 interface Queryable {
@@ -27,8 +28,13 @@ export async function addWish(
   wanted: string,
   source: 'manual' | 'food' = 'manual'
 ): Promise<{ row: any; created: boolean } | 'full' | 'empty'> {
-  const norm = normalise(wanted);
+  // Cut to what the list holds: a food reminder's name may be longer than a wish.
+  wanted = wanted.slice(0, 120).trim();
+  const norm = normalise(wanted).slice(0, 120).trim();
   if (!norm) return 'empty';
+  // A food reminder left with its generic name says nothing about what the owner buys,
+  // and as a wish it would answer nearly every food offer.
+  if (source === 'food' && GENERIC_FOOD.includes(norm)) return 'empty';
   const existing = (await db.query(`SELECT ${COLUMNS} FROM wish_items WHERE pet_id = $1 AND kind = $2 AND norm = $3`, [petId, kind, norm])).rows[0];
   if (existing) return { row: existing, created: false };
   const count = (await db.query('SELECT count(*)::int AS n FROM wish_items WHERE pet_id = $1', [petId])).rows[0].n;

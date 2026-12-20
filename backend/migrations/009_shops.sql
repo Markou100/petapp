@@ -84,12 +84,15 @@ CREATE INDEX idx_offers_dates ON offers(starts_on, ends_on) WHERE withdrawn_at I
 -- The code an owner shows in the shop. One per owner per offer, usable once.
 CREATE TABLE offer_codes (
     offer_id UUID NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+    -- The offer's shop, kept here so a code is unique in the whole shop: typed at the till,
+    -- it can only ever mean one offer.
+    shop_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     code VARCHAR(8) NOT NULL,
     redeemed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (offer_id, user_id),
-    UNIQUE (offer_id, code)
+    UNIQUE (shop_id, code)
 );
 
 -- Who was told about an offer, and taps on its order link. Counted for the shop, never listed.

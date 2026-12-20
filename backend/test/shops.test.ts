@@ -122,6 +122,7 @@ describe('the admin', () => {
   test('can give a shop to the account with a given email, and gets a clear answer when there is none', async () => {
     const id = (await register()).body.id;
     expect((await api().put(`/api/admin/shops/${id}/owner`).set(admin).send({ email: 'nobody@example.com' })).status).toBe(404);
+    await testPool.query('UPDATE users SET email_verified_at = NOW()');
     const moved = await api().put(`/api/admin/shops/${id}/owner`).set(admin).send({ email: 'OTHER@example.com' });
     expect(moved.status).toBe(200);
     expect((await api().get('/api/shops/mine').set(other.auth)).body.length).toBe(1);
@@ -130,6 +131,7 @@ describe('the admin', () => {
 
   test('can register a shop for someone and approve it in one go', async () => {
     const made = await api().post('/api/shops').set(admin).send(details);
+    await testPool.query('UPDATE users SET email_verified_at = NOW()');
     await api().put(`/api/admin/shops/${made.body.id}/owner`).set(admin).send({ email: 'keeper@example.com' });
     await api().put(`/api/admin/shops/${made.body.id}/status`).set(admin).send({ status: 'approved' });
     expect((await api().get('/api/shops/mine').set(keeper.auth)).body[0].status).toBe('approved');

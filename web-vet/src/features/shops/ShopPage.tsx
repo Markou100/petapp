@@ -6,7 +6,8 @@ import ShopForm from './ShopForm';
 
 const HOW: Record<Offer['how'], string> = { in_shop: 'Στο κατάστημα', shipped: 'Αποστολή από το κατάστημα', delivery: 'Υπηρεσία διανομής (efood, Wolt)' };
 const KIND: Record<Demand['kind'], string> = { brand: 'Μάρκα', product: 'Προϊόν', type: 'Είδος' };
-const today = () => new Date().toISOString().slice(0, 10);
+// Today's date as the clocks in Athens show it, which is what the server goes by.
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens' }).format(new Date());
 
 export default function ShopPage() {
   const { id = '' } = useParams();

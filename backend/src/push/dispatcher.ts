@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { todayInAthens } from '../http/dates';
+import { AUDIENCE_JOINS, running } from '../shops/matching';
 import { KINDS } from './kinds';
 import { sendAfter } from './quiet';
 
@@ -52,13 +53,14 @@ async function stillEligible(pool: Pool, row: OutboxRow, disabledKinds: string[]
     if (member.rows.length === 0) return false;
     if (kind.audience === 'owner' && member.rows[0].role !== 'owner') return false;
   }
-  // An offer withdrawn, ended, or from a shop no longer approved, since it was queued.
+  // An offer is for this person only while everything that made it theirs still holds: it is
+  // running, its shop approved, and a wish of a pet they own still matches within their reach.
   const offerId = row.data?.offer_id;
   if (row.kind === 'offer' && typeof offerId === 'string') {
     const offer = await pool.query(
-      `SELECT 1 FROM offers o JOIN shops s ON s.id = o.shop_id
-       WHERE o.id = $1 AND o.withdrawn_at IS NULL AND o.ends_on >= $2::date AND s.status = 'approved'`,
-      [offerId, todayInAthens(at)]
+      `SELECT 1 FROM offers o JOIN shops s ON s.id = o.shop_id ${AUDIENCE_JOINS}
+       WHERE o.id = $1 AND u.id = $2 AND ${running('$3')} LIMIT 1`,
+      [offerId, row.user_id, todayInAthens(at)]
     );
     if (offer.rows.length === 0) return false;
   }

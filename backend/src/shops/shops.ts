@@ -126,13 +126,19 @@ export const updateShop = async (req: AuthRequest, res: Response) => {
   if (keys.length === 0) return res.json(present(current));
 
   // A shop that was approved under one name does not get to trade under another unchecked.
-  const review = current.status === 'approved' && req.userRole !== 'admin' && NEEDS_REVIEW.some((k) => k in values && values[k] !== current[k]);
+  const isAdmin = req.userRole === 'admin';
+  const review = !isAdmin && NEEDS_REVIEW.some((k) => k in values && values[k] !== current[k]);
+  // Who keeps the shop and whether it is approved are looked at again as the change is
+  // written: the shop may have changed hands, or been approved, a moment ago.
   const updated = await pool.query(
-    `UPDATE shops SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')}, updated_at = NOW()
-            ${review ? ", status = 'pending', approved_at = NULL, approved_by = NULL" : ''}
-     WHERE id = $1 RETURNING ${COLUMNS}`,
-    [current.id, ...keys.map((k) => values[k])]
+    `UPDATE shops SET ${keys.map((k, i) => `${k} = $${i + 4}`).join(', ')}, updated_at = NOW(),
+            approved_at = CASE WHEN $3 AND status = 'approved' THEN NULL ELSE approved_at END,
+            approved_by = CASE WHEN $3 AND status = 'approved' THEN NULL ELSE approved_by END,
+            status = CASE WHEN $3 AND status = 'approved' THEN 'pending' ELSE status END
+     WHERE id = $1 AND (owner_id = $2 OR $2 IS NULL) RETURNING ${COLUMNS}`,
+    [current.id, isAdmin ? null : req.userId, review, ...keys.map((k) => values[k])]
   );
+  if (updated.rows.length === 0) return sendError(res, 404, 'not_found', 'Not found');
   res.json(present(updated.rows[0]));
 };
 
@@ -171,8 +177,13 @@ export const adminSetStatus = async (req: AuthRequest, res: Response) => {
 // reaches the person who runs it.
 export const adminSetOwner = async (req: AuthRequest, res: Response) => {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  const user = (await pool.query('SELECT id FROM users WHERE lower(email) = $1', [email])).rows[0];
+  const user = (await pool.query('SELECT id, email_verified_at FROM users WHERE lower(email) = $1', [email])).rows[0];
   if (!email || !user) return sendError(res, 404, 'not_found', 'There is no account with that email');
+  // Anyone can register with someone else's address. A shop goes only to an account that has
+  // shown it receives mail there (by resetting its password) or signed in with Google or Apple.
+  if (!user.email_verified_at) {
+    return sendError(res, 400, 'email_unverified', 'That account has not proven it owns its email yet. Ask the person to use "Forgot password" once, or to sign in with Google or Apple.');
+  }
   const updated = await pool.query(`UPDATE shops SET owner_id = $2, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [req.params.id, user.id]);
   if (updated.rows.length === 0) return sendError(res, 404, 'not_found', 'Not found');
   res.json(updated.rows[0]);

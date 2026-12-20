@@ -47,10 +47,10 @@ export default function AdminShops() {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {shop.status !== 'approved' && <button style={button} onClick={() => act(() => api.adminSetStatus(shop.id, 'approved'))}>Έγκριση</button>}
             {shop.status === 'pending' && (
-              <button style={danger} onClick={() => { const note = window.prompt('Λόγος απόρριψης (προαιρετικό)') ?? undefined; act(() => api.adminSetStatus(shop.id, 'rejected', note)); }}>Απόρριψη</button>
+              <button style={danger} onClick={() => { const note = window.prompt('Λόγος απόρριψης (προαιρετικό)'); if (note === null) return; act(() => api.adminSetStatus(shop.id, 'rejected', note || undefined)); }}>Απόρριψη</button>
             )}
             {shop.status === 'approved' && (
-              <button style={danger} onClick={() => { const note = window.prompt('Λόγος αναστολής (προαιρετικό)') ?? undefined; act(() => api.adminSetStatus(shop.id, 'suspended', note)); }}>Αναστολή</button>
+              <button style={danger} onClick={() => { const note = window.prompt('Λόγος αναστολής (προαιρετικό)'); if (note === null) return; act(() => api.adminSetStatus(shop.id, 'suspended', note || undefined)); }}>Αναστολή</button>
             )}
             <OwnerField onSave={(email) => act(() => api.adminSetOwner(shop.id, email))} />
           </div>
