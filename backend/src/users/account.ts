@@ -48,6 +48,9 @@ export async function exportAccount(pool: Pool, userId: string) {
   const collarCodes = (await pool.query('SELECT pet_id, code, created_at, replaced_at FROM collar_codes WHERE pet_id = ANY($1) ORDER BY created_at', [petIds])).rows;
   const foundReports = (await pool.query('SELECT pet_id, message, contact, lat, lng, created_at FROM found_reports WHERE pet_id = ANY($1) ORDER BY created_at', [petIds])).rows;
   const vetCodes = (await pool.query('SELECT pet_id, created_at, expires_at, cancelled_at, first_opened_at, last_opened_at, open_count FROM vet_codes WHERE pet_id = ANY($1) ORDER BY created_at', [petIds])).rows;
+  const wishes = (await pool.query('SELECT pet_id, kind, text, source, created_at FROM wish_items WHERE pet_id = ANY($1) ORDER BY created_at', [petIds])).rows;
+  const shops = (await pool.query('SELECT name, address, city, postal_code, phone, website, hours, brands, status, created_at FROM shops WHERE owner_id = $1 ORDER BY created_at', [userId])).rows;
+  const reach = (await pool.query('SELECT offers_reach, home_lat, home_lng FROM users WHERE id = $1', [userId])).rows[0];
   const ofPet = (rows: any[], petId: string) => rows.filter((row) => row.pet_id === petId).map(({ pet_id, ...rest }) => rest);
 
   return {
@@ -57,12 +60,17 @@ export async function exportAccount(pool: Pool, userId: string) {
       ...presentPet(pet),
       timeline: timeline.filter((entry) => entry.pet_id === pet.id),
       reminders: reminders.filter((reminder) => reminder.pet_id === pet.id),
+      wishes: ofPet(wishes, pet.id),
       collar_codes: ofPet(collarCodes, pet.id),
       found_reports: ofPet(foundReports, pet.id),
       // When the record was shown to a vet; the links themselves are not included.
       vet_codes: ofPet(vetCodes, pet.id),
     })),
     shared_with_me: sharedWithMe,
+    shops,
+    offers_reach: reach?.offers_reach,
+    // The place "nearby" is measured from, if one was saved.
+    offers_place: reach?.home_lat === null || reach?.home_lat === undefined ? null : { lat: reach.home_lat, lng: reach.home_lng },
     // The phones registered for notifications, without the addresses themselves.
     devices: (await pool.query('SELECT platform, locale, created_at, last_seen_at FROM devices WHERE user_id = $1 ORDER BY created_at', [userId])).rows,
     notification_settings: await readSettings(pool, userId),
