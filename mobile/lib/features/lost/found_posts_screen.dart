@@ -186,7 +186,7 @@ class _FoundPostsScreenState extends State<FoundPostsScreen> {
                     padding: const EdgeInsets.all(12),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       if (post.description != null) Text(post.description!, style: Theme.of(context).textTheme.titleMedium),
-                      if (post.distanceKm != null) Text(l10n.helpAway('${post.distanceKm}')),
+                      if (post.distanceKm != null) Text(l10n.helpAway(post.distanceKm! < 1 ? '<1' : '${post.distanceKm}')),
                       if (post.contact != null) Text(l10n.foundContact(post.contact!)),
                       if (!post.mine)
                         Align(

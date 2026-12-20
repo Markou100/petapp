@@ -17,6 +17,13 @@ const help = (who: TestUser, body: object) => api().put('/api/users/me/help').se
 const alerted = async () => (await testPool.query("SELECT user_id FROM push_outbox WHERE kind = 'lost_pet_nearby'")).rows.map((r) => r.user_id).sort();
 const markLost = () => api().post(`/api/pets/${rex}/lost`).set(owner.auth).send({ last_seen_at: new Date(Date.now() - 600_000).toISOString(), ...spot, description: 'Κόκκινο κολάρο' });
 const hours = (h: number) => new Date(Date.now() + h * 3600_000);
+// The next midday in Athens at least four hours from now: outside quiet hours whatever time the tests run.
+const nextMidday = (extraMinutes = 0) => {
+  const at = new Date(Date.now() + 4 * 3600_000);
+  if (at.getUTCHours() >= 10) at.setUTCDate(at.getUTCDate() + 1);
+  at.setUTCHours(10, extraMinutes, 0, 0);
+  return at;
+};
 
 beforeEach(async () => {
   await resetDatabase();
@@ -95,13 +102,13 @@ describe('who is alerted', () => {
     await help(mid, { enabled: false });
     const calls: string[] = [];
     const send = async (d: { token: string }) => { calls.push(d.token); return 'sent' as const; };
-    await dispatchDue(testPool, send, hours(30));
+    await dispatchDue(testPool, send, nextMidday());
     expect(calls).toEqual(['near-phone']);
 
     await testPool.query("UPDATE push_outbox SET sent_at = NULL, delivered_tokens = '{}'");
     await api().post(`/api/pets/${rex}/lost/found`).set(owner.auth);
     calls.length = 0;
-    await dispatchDue(testPool, send, hours(31));
+    await dispatchDue(testPool, send, nextMidday(30));
     expect(calls).toEqual([]);
   });
 });

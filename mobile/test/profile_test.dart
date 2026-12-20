@@ -35,7 +35,7 @@ void main() {
 
   testWidgets('every row on the profile does something, and none is left in English', (tester) async {
     await open(tester);
-    for (final dead in ['Edit Profile', 'Help & Support', 'Notifications', 'Logout']) {
+    for (final dead in ['Edit Profile', 'Help & Support', 'Notifications', 'Logout', 'Profile']) {
       expect(find.text(dead), findsNothing, reason: dead);
     }
     expect(find.text('Ειδοποιήσεις'), findsOneWidget);

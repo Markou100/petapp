@@ -247,7 +247,7 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
           fact(l10n.neutered, yesNo(_pet.neutered)),
           fact(l10n.colour, _pet.colour),
           fact(l10n.dateOfBirth, _pet.dateOfBirth == null ? null : dateFormat.format(_pet.dateOfBirth!)),
-          fact(l10n.weightKg, _pet.weightKg?.toString()),
+          fact(l10n.weightKg, _pet.weightKg == null ? null : NumberFormat.decimalPattern(Localizations.localeOf(context).toLanguageTag()).format(_pet.weightKg)),
           fact(l10n.microchip, _pet.microchip),
           if (_pet.notes != null) ListTile(dense: true, title: Text(l10n.notes), subtitle: Text(_pet.notes!)),
           const Divider(),

@@ -16,7 +16,7 @@ class ProfileScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Profile'),
+        title: Text(AppLocalizations.of(context).navProfile),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings),

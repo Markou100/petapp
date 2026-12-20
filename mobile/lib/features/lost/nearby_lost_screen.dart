@@ -145,7 +145,7 @@ class _NearbyLostScreenState extends State<NearbyLostScreen> {
                         padding: const EdgeInsets.all(12),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(pet.petName, style: Theme.of(context).textTheme.titleMedium),
-                          Text(l10n.helpAway(pet.distanceKm.toStringAsFixed(1))),
+                          Text(l10n.helpAway(pet.distanceKm < 1 ? '<1' : pet.distanceKm.round().toString())),
                           if (pet.description != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(pet.description!)),
                           const SizedBox(height: 8),
                           Wrap(spacing: 8, children: [

@@ -20,7 +20,13 @@ const publish = (body: object = offerBody, as: TestUser = keeper, at: string = s
 const wish = (pet: string, kind: string, text: string, as: TestUser = maria) => api().post(`/api/pets/${pet}/wishes`).set(as.auth).send({ kind, text });
 const told = async () => (await testPool.query("SELECT user_id FROM push_outbox WHERE kind = 'offer' ORDER BY user_id")).rows.map((r) => r.user_id);
 const myOffers = async (as: TestUser = maria) => (await api().get('/api/offers').set(as.auth)).body;
-const sentTo = async (at: Date = new Date(Date.now() + 36 * 3600000)) => {
+// Tomorrow at midday in Athens: after tonight's quiet hours, whatever time the tests run.
+const middayTomorrow = () => {
+  const at = new Date(Date.now() + 24 * 3600000);
+  at.setUTCHours(10, 0, 0, 0);
+  return at;
+};
+const sentTo = async (at: Date = middayTomorrow()) => {
   const calls: string[] = [];
   await dispatchDue(testPool, async (d) => { calls.push(d.token); return 'sent'; }, at);
   return calls;

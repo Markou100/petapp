@@ -74,6 +74,9 @@ class NotificationService {
   }
 
   static Future<void> requestPermissions() async {
+    // The picture-taking walkthrough is built with this set: a system prompt it cannot
+    // answer would sit on top of every picture.
+    if (const bool.fromEnvironment('NO_PERMISSION_PROMPTS')) return;
     await _notifications
         .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
         ?.requestPermissions(alert: true, badge: true, sound: true);
