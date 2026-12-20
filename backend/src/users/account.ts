@@ -51,6 +51,17 @@ export async function exportAccount(pool: Pool, userId: string) {
   const wishes = (await pool.query('SELECT pet_id, kind, text, source, created_at FROM wish_items WHERE pet_id = ANY($1) ORDER BY created_at', [petIds])).rows;
   const shops = (await pool.query('SELECT name, address, city, postal_code, phone, website, hours, brands, status, created_at FROM shops WHERE owner_id = $1 ORDER BY created_at', [userId])).rows;
   const reach = (await pool.query('SELECT offers_reach, home_lat, home_lng FROM users WHERE id = $1', [userId])).rows[0];
+  const visits = (
+    await pool.query(
+      `SELECT c.listing_type AS type, COALESCE(s.name, p.name) AS listing_name, c.points, c.as_described, c.created_at
+       FROM checkins c
+       LEFT JOIN shops s ON c.listing_type = 'shop' AND s.id = c.listing_id
+       LEFT JOIN places p ON c.listing_type = 'place' AND p.id = c.listing_id
+       WHERE c.user_id = $1 ORDER BY c.created_at`,
+      [userId]
+    )
+  ).rows;
+  const listingReports = (await pool.query('SELECT listing_type AS type, listing_id, reason, created_at, resolved_at FROM listing_reports WHERE user_id = $1 ORDER BY created_at', [userId])).rows;
   const ofPet = (rows: any[], petId: string) => rows.filter((row) => row.pet_id === petId).map(({ pet_id, ...rest }) => rest);
 
   return {
@@ -68,6 +79,8 @@ export async function exportAccount(pool: Pool, userId: string) {
     })),
     shared_with_me: sharedWithMe,
     shops,
+    visits,
+    listing_reports: listingReports,
     offers_reach: reach?.offers_reach,
     // The place "nearby" is measured from, if one was saved.
     offers_place: reach?.home_lat === null || reach?.home_lat === undefined ? null : { lat: reach.home_lat, lng: reach.home_lng },
