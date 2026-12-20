@@ -16,6 +16,8 @@ export default function Layout({ isAdmin, onLogout }: { isAdmin: boolean; onLogo
         <nav style={{ flex: 1 }}>
           <NavLink to="/shops" style={link}>Τα καταστήματά μου</NavLink>
           {isAdmin && <NavLink to="/admin/shops" style={link}>Εγκρίσεις</NavLink>}
+          {isAdmin && <NavLink to="/admin/places" style={link}>Χώροι</NavLink>}
+          {isAdmin && <NavLink to="/admin/reports" style={link}>Αναφορές</NavLink>}
         </nav>
         <button onClick={onLogout} style={{ margin: '0 24px', padding: 10, background: '#374151', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}>
           Αποσύνδεση

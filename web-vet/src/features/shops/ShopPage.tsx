@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { api, Demand, Offer, OfferInput, Shop } from '../../api';
 import { Badge, button, card, danger, ErrorNote, Field, input, message, quiet } from '../../components/ui';
 import ShopForm from './ShopForm';
+import ListingExtras from '../../components/ListingExtras';
 
 const HOW: Record<Offer['how'], string> = { in_shop: 'Στο κατάστημα', shipped: 'Αποστολή από το κατάστημα', delivery: 'Υπηρεσία διανομής (efood, Wolt)' };
 const KIND: Record<Demand['kind'], string> = { brand: 'Μάρκα', product: 'Προϊόν', type: 'Είδος' };
@@ -95,6 +96,13 @@ export default function ShopPage() {
           </table>
         )}
       </div>
+
+      {shop.status === 'approved' && (
+        <div style={card}>
+          <h3 style={{ marginTop: 0 }}>Φωτογραφία και αυτοκόλλητο πόρτας</h3>
+          <ListingExtras type="shop" id={id} canReplace={false} />
+        </div>
+      )}
 
       <div style={card}>
         <h3 style={{ marginTop: 0 }}>Στοιχεία καταστήματος</h3>

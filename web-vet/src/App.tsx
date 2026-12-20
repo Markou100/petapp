@@ -7,6 +7,8 @@ import Layout from './components/Layout';
 import MyShops from './features/shops/MyShops';
 import ShopPage from './features/shops/ShopPage';
 import AdminShops from './features/admin/AdminShops';
+import AdminPlaces from './features/admin/AdminPlaces';
+import AdminReports from './features/admin/AdminReports';
 
 // The dashboard for people who keep a shop, and for admins who approve shops.
 // What each person may do is decided by the server; the role here only chooses what is shown.
@@ -41,6 +43,8 @@ export default function App() {
           <Route path="/shops" element={<MyShops />} />
           <Route path="/shops/:id" element={<ShopPage />} />
           <Route path="/admin/shops" element={isAdmin ? <AdminShops /> : <Navigate to="/shops" />} />
+          <Route path="/admin/places" element={isAdmin ? <AdminPlaces /> : <Navigate to="/shops" />} />
+          <Route path="/admin/reports" element={isAdmin ? <AdminReports /> : <Navigate to="/shops" />} />
         </Route>
         <Route path="*" element={<Navigate to={isAdmin ? '/admin/shops' : '/shops'} />} />
       </Routes>
