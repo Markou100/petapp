@@ -11,7 +11,7 @@ import { timelineRouter } from './timeline/routes';
 import reminderRoutes from './reminders/routes';
 import { publicQrRouter, vetCodesRouter } from './qr/routes';
 import { sendUnavailable } from './qr/pages';
-import storeRoutes from './stores/routes';
+import { adminShopsRouter, shopsRouter } from './shops/routes';
 import notificationRoutes from './notifications/routes';
 import { apiRateLimit } from './middleware/rateLimit';
 import { env } from './config/env';
@@ -47,7 +47,8 @@ export function createApp(): express.Express {
   app.use('/api/timeline', timelineRouter);
   app.use('/api/reminders', reminderRoutes);
   app.use('/api/vet-codes', vetCodesRouter);
-  app.use('/api/stores', storeRoutes);
+  app.use('/api/shops', shopsRouter);
+  app.use('/api/admin', adminShopsRouter);
   app.use('/api/notifications', notificationRoutes);
 
   app.use('/api', (req, res) => {

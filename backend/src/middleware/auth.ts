@@ -65,23 +65,6 @@ export const authMiddleware = async (req: AuthRequest, res: Response, next: Next
   }
 };
 
-// Requires a signed-in user and also notes the approved store they own, if any.
-export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction) => {
-  try {
-    const session = await readSession(req);
-    if (!session) return sendError(res, 401, 'invalid_token', 'Invalid token');
-
-    const storeResult = await pool.query(
-      'SELECT id FROM stores WHERE owner_id = $1 AND status = $2',
-      [session.id, 'approved']
-    );
-    attach(req, session, storeResult.rows[0]?.id);
-    next();
-  } catch (error) {
-    next(error);
-  }
-};
-
 // Require admin role
 export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction) => {
   if (!req.user || req.user.role !== 'admin') {
@@ -90,53 +73,6 @@ export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction
   next();
 };
 
-// Require store owner (either owns a store or is admin)
-export const requireStoreOwner = async (req: AuthRequest, res: Response, next: NextFunction) => {
-  if (!req.user) {
-    return sendError(res, 401, 'invalid_token', 'Not authenticated');
-  }
-
-  // Admins can manage any store
-  if (req.user.role === 'admin') {
-    return next();
-  }
-
-  // Check if user owns any store
-  const storeId = req.body.store_id || req.params.store_id;
-
-  if (storeId) {
-    const storeResult = await pool.query(
-      'SELECT owner_id FROM stores WHERE id = $1',
-      [storeId]
-    );
-
-    if (storeResult.rows.length > 0 && storeResult.rows[0].owner_id === req.user.id) {
-      return next();
-    }
-  }
-
-  // For product operations, check if user owns the product's store
-  const productId = req.params.id;
-  if (productId && req.path.includes('/products')) {
-    const productResult = await pool.query(
-      `SELECT s.owner_id FROM products p
-       JOIN stores s ON p.store_id = s.id
-       WHERE p.id = $1`,
-      [productId]
-    );
-
-    if (productResult.rows.length > 0 && productResult.rows[0].owner_id === req.user.id) {
-      return next();
-    }
-  }
-
-  // If user owns any approved store, allow creating products
-  if (req.user.store_id) {
-    return next();
-  }
-
-  return sendError(res, 403, 'forbidden', 'Store owner access required');
-};
 
 // Adds the user when a valid token is present; continues without one otherwise.
 export const optionalAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {

@@ -135,11 +135,6 @@ test('an admin cannot delete their account here', async () => {
   expect(res.body.code).toBe('forbidden');
 });
 
-test('a store owned by the deleted user survives with no owner', async () => {
-  await testPool.query("INSERT INTO stores (owner_id, name, email, postal_code) VALUES ($1, 'Pet Corner', 'shop@example.com', '10431')", [maria.id]);
-  await deleteAccount(testPool, maria.id);
-  expect((await testPool.query('SELECT name, owner_id FROM stores')).rows).toEqual([{ name: 'Pet Corner', owner_id: null }]);
-});
 
 test('an account without a password is deleted by confirming its email', async () => {
   await testPool.query('UPDATE users SET password = NULL WHERE id = $1', [maria.id]);
