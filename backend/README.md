@@ -45,6 +45,15 @@ To turn sending on, create a Firebase project, generate a service-account key (P
 
 Just before a notification is sent the server checks again that the person still shares the pet it is about, still has that kind switched on, and is not in their quiet hours.
 
+## QR codes and public pages
+
+Two pages are served to people with no account, as plain HTML from this server:
+
+- `/v/<token>`: the read-only record an owner shows a vet. The link works for 24 hours, or until the owner cancels it or makes a new one.
+- `/c/<code>`: what anyone sees after scanning a collar tag: the pet's name and photo, and a form to tell the owners it was found. Owners are notified at once. A finder's location is removed after 30 days.
+
+`PUBLIC_URL` must be the address people reach the server at, because it is written into the QR codes. It is required in production. Changing it later breaks every printed collar tag.
+
 ## Sign-in limits
 
 Wrong sign-in attempts are limited per email address and per network address. Counts are kept in the server's memory, or in Redis when `REDIS_URL` is set (needed when more than one server instance runs). When the server sits behind a proxy or load balancer, set `TRUST_PROXY` to the number of proxies so it sees each caller's real address.

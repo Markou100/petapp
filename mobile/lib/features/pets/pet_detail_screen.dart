@@ -14,6 +14,8 @@ import '../reminders/reminders_screen.dart';
 import 'add_pet_screen.dart';
 import 'pet_model.dart';
 import 'sharing_api.dart';
+import '../qr/collar_code_screen.dart';
+import '../qr/vet_code_screen.dart';
 import 'sharing_screen.dart';
 
 /// One pet: its details, its photo, and the way to its records and sharing.
@@ -257,6 +259,21 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
             onTap: () => _open(RemindersScreen(pet: _pet)),
           ),
           const Divider(),
+          if (_pet.isOwner)
+            ListTile(
+              leading: const Icon(Icons.medical_information_outlined),
+              title: Text(l10n.vetCode),
+              subtitle: Text(l10n.vetCodeHint),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _open(VetCodeScreen(petId: _pet.id, petName: _pet.name)),
+            ),
+          ListTile(
+            leading: const Icon(Icons.qr_code_2),
+            title: Text(l10n.collarCode),
+            subtitle: Text(l10n.collarCodeHint),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(CollarCodeScreen(petId: _pet.id, petName: _pet.name, isOwner: _pet.isOwner)),
+          ),
           if (_pet.isOwner) ...[
             ListTile(
               leading: const Icon(Icons.group_outlined),

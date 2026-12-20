@@ -284,5 +284,61 @@
   "notifQuietHours": "Quiet hours",
   "notifQuietHint": "Offers and other notifications that can wait are held until quiet hours end. News about your own missing pet always comes through.",
   "notifFrom": "From",
-  "notifUntil": "Until"
+  "notifUntil": "Until",
+  "vetCode": "Show to a vet",
+  "vetCodeHint": "A code the vet scans to read this pet's record",
+  "vetCodeExplain": "Make a code and let the vet scan it with their phone camera. They see the record in a browser, read only, with no account. The code works for 24 hours and you can cancel it sooner.",
+  "vetCodeCreate": "Make a code",
+  "vetCodeCancel": "Cancel the code",
+  "vetCodeNew": "Make a new code",
+  "vetCodeExpires": "Works until {time}",
+  "@vetCodeExpires": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "vetCodeNotOpened": "Not opened yet",
+  "vetCodeOpened": "Opened {count} times, last at {time}",
+  "@vetCodeOpened": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "vetCodeShare": "Send the link",
+  "collarCode": "Collar code",
+  "collarCodeHint": "A code on the collar that lets a finder tell you",
+  "collarExplain": "Print this code and put it on the collar. Anyone who scans it sees {name}'s name and photo and can tell you they found your pet. They never see the record or who you are.",
+  "@collarExplain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "collarShowPhone": "Show a phone number for a direct call",
+  "collarPhoneOff": "Finders contact you through the app only",
+  "collarPhoneTitle": "Phone number to show",
+  "collarReplace": "Replace the code",
+  "collarReplaceConfirm": "The current code will stop working. Do this if the tag was lost. You will need to print the new code.",
+  "collarReplaceDo": "Replace",
+  "foundReports": "Reports from finders",
+  "foundReportsNone": "No one has reported finding this pet",
+  "foundNoMessage": "No message",
+  "foundContact": "Contact: {contact}",
+  "@foundContact": {
+    "placeholders": {
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "foundOpenMap": "Open the place on a map",
+  "retry": "Try again"
 }
