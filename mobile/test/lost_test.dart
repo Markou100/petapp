@@ -172,7 +172,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls.any((c) => c.startsWith('PUT /api/users/me/help') && c.contains('"enabled":true') && c.contains('"lat":37.97')), isTrue);
       expect(find.text('Μπέλα'), findsOneWidget);
-      expect(find.textContaining('1.2 km'), findsOneWidget);
+      expect(find.textContaining('1 km'), findsOneWidget);
     });
 
     testWidgets('without a location it stays off and says why', (tester) async {

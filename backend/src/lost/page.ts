@@ -17,7 +17,7 @@ const TEXT: Record<Lang, Record<string, string>> = {
   el: {
     missing: 'Χάθηκε', found: 'Βρέθηκε!', foundBody: 'Το κατοικίδιο είναι πίσω στο σπίτι του. Ευχαριστούμε όλους όσοι βοήθησαν.',
     lastSeen: 'Τελευταία φορά το είδαν', where: 'Δείτε το σημείο στον χάρτη', call: 'Κλήση στον ιδιοκτήτη',
-    saw: 'Το είδα', message: 'Πού και πότε το είδατε (προαιρετικό)', contact: 'Πώς να επικοινωνήσουν μαζί σας (προαιρετικό)',
+    saw: 'Το είδα', message: 'Πού και πότε το είδατε (ή στείλτε την τοποθεσία σας παρακάτω)', contact: 'Πώς να επικοινωνήσουν μαζί σας (προαιρετικό)',
     location: 'Να σταλεί και η τοποθεσία μου', thanksTitle: 'Ευχαριστούμε!', thanks: 'Οι ιδιοκτήτες ειδοποιήθηκαν.',
     busy: 'Έχουν ήδη σταλεί πολλές αναφορές σήμερα. Οι ιδιοκτήτες έχουν ειδοποιηθεί.',
     empty: 'Γράψτε πού ή πότε το είδατε, ή στείλτε την τοποθεσία σας.', back: 'Πίσω',
@@ -26,7 +26,7 @@ const TEXT: Record<Lang, Record<string, string>> = {
   en: {
     missing: 'Missing', found: 'Found!', foundBody: 'This pet is back home. Thank you to everyone who helped.',
     lastSeen: 'Last seen', where: 'See the spot on a map', call: 'Call the owner',
-    saw: 'I saw this pet', message: 'Where and when you saw it (optional)', contact: 'How they can reach you (optional)',
+    saw: 'I saw this pet', message: 'Where and when you saw it (or send your location below)', contact: 'How they can reach you (optional)',
     location: 'Send my location too', thanksTitle: 'Thank you!', thanks: 'The owners have been told.',
     busy: 'Many reports have already been sent today. The owners have been told.',
     empty: 'Please say where or when you saw the pet, or send your location.', back: 'Back',
@@ -67,6 +67,9 @@ function facts(report: any, lang: Lang): string {
     (report.description ? `<p class="note">${e(report.description)}</p>` : '')
   );
 }
+
+// Capital letters as Greek writes them: without the accent.
+const capitals = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 
 // What anyone sees after opening the link from a poster or a post.
 export const lostPage = async (req: Request, res: Response) => {
@@ -116,7 +119,7 @@ export const lostPoster = async (req: Request, res: Response) => {
     lang,
     `${t.missing}: ${report.name}`,
     `<div style="text-align:center">` +
-      `<h1 style="font-size:3.2rem;color:#b91c1c;margin:.2em 0">${e(t.missing.toUpperCase())}</h1>` +
+      `<h1 style="font-size:3.2rem;color:#b91c1c;margin:.2em 0">${e(capitals(t.missing))}</h1>` +
       (report.photo_file_id ? `<img class="pet" src="/l/${e(token)}/photo" alt="">` : '') +
       `<h1 style="font-size:2.4rem">${e(report.name)}</h1>` +
       facts({ ...report, lat: null }, lang) +

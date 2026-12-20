@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -47,6 +48,12 @@ class _OfferDetailScreenState extends State<OfferDetailScreen> {
     await widget.open(link);
   }
 
+  /// A calendar date from the server, written the way this language writes dates.
+  String _day(BuildContext context, String date) {
+    final parsed = DateTime.tryParse(date);
+    return parsed == null ? date : DateFormat.MMMd(Localizations.localeOf(context).languageCode).format(parsed);
+  }
+
   String _how(AppLocalizations l10n, String how) {
     switch (how) {
       case 'shipped':
@@ -90,7 +97,7 @@ class _OfferDetailScreenState extends State<OfferDetailScreen> {
             Text(offer.title, style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text([offer.shop.name, if (offer.shop.address != null) offer.shop.address!, if (offer.shop.city != null) offer.shop.city!].join(', ')),
-            Text('${_how(l10n, offer.how)} · ${l10n.offerUntil(offer.endsOn)}', style: theme.textTheme.bodySmall),
+            Text('${_how(l10n, offer.how)} · ${l10n.offerUntil(_day(context, offer.endsOn))}', style: theme.textTheme.bodySmall),
             if (offer.forPets.isNotEmpty) Text(l10n.offerFor(offer.forPets.join(', ')), style: theme.textTheme.bodySmall),
             const SizedBox(height: 24),
             if (offer.how == 'in_shop' && offer.code != null) ...[
