@@ -226,6 +226,7 @@ void main() {
         ));
     final h = Harness();
     await h.store.load();
+    await h.store.whenScheduled;
     expect(h.store.reminders.length, 2);
     expect(h.scheduled.single.map((p) => p.reminderId).toList(), ['r1']);
   });
@@ -238,8 +239,10 @@ void main() {
     });
     final h = Harness();
     await h.store.load();
+    await h.store.whenScheduled;
     fail = true;
     await h.store.load();
+    await h.store.whenScheduled;
     expect(h.store.reminders.single.id, 'r1');
     expect(h.store.error, isNotNull);
     expect(h.scheduled.length, 1);
@@ -249,6 +252,7 @@ void main() {
     ApiClient.httpClient = MockClient((_) async => http.Response(jsonEncode([row('r1', '2026-12-25')]), 200, headers: utf8Json));
     final h = Harness();
     await h.store.load();
+    await h.store.whenScheduled;
     expect(h.scheduled.last.length, 1);
     await h.store.clear();
     expect(h.store.reminders, isEmpty);

@@ -150,19 +150,23 @@ void main() {
     ApiClient.httpClient = MockClient((_) async => http.Response(jsonEncode([row('r1', '2026-12-20', extra: {'time_of_day': '09:00'})]), 200, headers: utf8Json));
     final h = Harness();
     await h.store.load();
+    await h.store.whenScheduled;
     expect(h.scheduled.last, isEmpty); // 09:00 today has passed
 
     await h.store.snooze('r1|2026-12-20');
+    await h.store.whenScheduled;
     expect(h.scheduled.last.single.when, DateTime(2026, 12, 20, 11, 0));
     expect(h.scheduled.last.single.title, 'Walk');
     expect(h.scheduled.last.single.payload, 'r1|2026-12-20');
 
     await h.store.load();
+    await h.store.whenScheduled;
     expect(h.scheduled.last.single.when, DateTime(2026, 12, 20, 11, 0));
 
     // The reminder was done and moved to another day: the snooze for the old day is dropped.
     ApiClient.httpClient = MockClient((_) async => http.Response(jsonEncode([row('r1', '2027-01-20')]), 200, headers: utf8Json));
     await h.store.load();
+    await h.store.whenScheduled;
     expect(h.scheduled.last.single.when, DateTime(2027, 1, 20, 8, 30));
     expect(h.snoozes, isEmpty);
   });

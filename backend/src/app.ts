@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 
 import authRoutes from './auth/routes';
 import userRoutes from './users/routes';
@@ -31,6 +32,10 @@ export function createApp(): express.Express {
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   }));
+
+  // Large answers (a long timeline, the map) travel compressed: on a phone network the
+  // data in flight is most of the wait. Pictures and PDFs are already compressed.
+  app.use(compression({ threshold: 1024, filter: (req, res) => /json|text|javascript|svg/.test(String(res.getHeader('Content-Type') ?? '')) }));
 
   app.use(express.json({ limit: '10mb' }));
 

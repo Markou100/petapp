@@ -1,3 +1,5 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/painting.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -21,26 +23,62 @@ class AuthProvider extends ChangeNotifier {
     _checkAuth();
   }
 
+  static const _storage = FlutterSecureStorage();
+
+  /// Who is signed in, as last heard from the server, kept so the app opens without waiting.
+  Future<void> _remember(dynamic user) async {
+    try {
+      if (user == null) {
+        await _storage.delete(key: 'user');
+      } else {
+        await _storage.write(key: 'user', value: jsonEncode(user));
+      }
+    } catch (_) {
+      // Only a convenience: the server is asked again next time.
+    }
+  }
+
+  /// A stored sign-in lets the person straight in. The server is asked in the background
+  /// whether it still accepts it, and they are signed out if it does not.
   Future<void> _checkAuth() async {
     final token = await ApiClient.getToken();
-    if (token != null) {
-      try {
-        _user = await ApiClient.get('/users/me');
-        _isAuthenticated = true;
-      } on ApiException catch (e) {
-        if (e.statusCode == 401) {
-          // The server no longer accepts this sign-in.
-          await ApiClient.clearToken();
-        } else {
-          // A server problem is not a reason to sign the owner out.
-          _isAuthenticated = true;
-        }
-      } catch (_) {
-        // No connection: keep the sign-in and let the next request report it.
-        _isAuthenticated = true;
-      }
+    if (token == null) {
+      _isLoading = false;
+      notifyListeners();
+      return;
     }
+    try {
+      final stored = await _storage.read(key: 'user');
+      if (stored != null) _user = jsonDecode(stored);
+    } catch (_) {
+      _user = null;
+    }
+    _isAuthenticated = true;
     _isLoading = false;
+    notifyListeners();
+
+    try {
+      final user = await ApiClient.get('/users/me');
+      // Signed out, or signed in as someone else, while the answer was on its way.
+      if (!_isAuthenticated || ApiClient.tokenNow != token) return;
+      _user = user;
+      notifyListeners();
+      await _remember(user);
+    } on ApiException catch (e) {
+      // The server no longer accepts this sign-in. A server problem is not a reason to sign out.
+      if (e.statusCode == 401 && ApiClient.tokenNow == token) await _endSession();
+    } catch (_) {
+      // No connection: keep the sign-in and let the next request report it.
+    }
+  }
+
+  Future<void> _endSession() async {
+    await ApiClient.clearToken();
+    await _remember(null);
+    // Photos of the pets stay in memory for speed; they must not outlive the session.
+    PaintingBinding.instance.imageCache.clear();
+    _user = null;
+    _isAuthenticated = false;
     notifyListeners();
   }
 
@@ -53,6 +91,7 @@ class AuthProvider extends ChangeNotifier {
     _user = response['user'];
     _isAuthenticated = true;
     notifyListeners();
+    await _remember(_user);
   }
 
   Future<void> _startSession(dynamic response) async {
@@ -60,6 +99,7 @@ class AuthProvider extends ChangeNotifier {
     _user = response['user'];
     _isAuthenticated = true;
     notifyListeners();
+    await _remember(_user);
   }
 
   Future<void> register(
@@ -136,10 +176,7 @@ class AuthProvider extends ChangeNotifier {
     } catch (_) {
       // Signing out must always work.
     }
-    await ApiClient.clearToken();
-    _user = null;
-    _isAuthenticated = false;
-    notifyListeners();
+    await _endSession();
   }
 
   // Refresh user data from server
@@ -147,6 +184,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       _user = await ApiClient.get('/users/me');
       notifyListeners();
+      await _remember(_user);
     } catch (_) {
       // Keep what we have; the next screen that needs the profile asks again.
     }

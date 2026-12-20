@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
@@ -65,7 +66,9 @@ class RemindersStore extends ChangeNotifier {
       _error = null;
       _loaded = true;
       notifyListeners();
-      await _replan(generation);
+      // The list is on screen now. Scheduling the phone's notifications follows in the
+      // background: nothing the person is looking at waits for it.
+      unawaited(_replan(generation));
     } catch (e) {
       if (generation != _generation) return;
       _error = e;
@@ -83,11 +86,31 @@ class RemindersStore extends ChangeNotifier {
         final result = planWithSnoozes(_reminders, _clock(), stored);
         if (result.snoozes.length != stored.length) await _writeSnoozes(result.snoozes);
         if (generation != _generation) return;
+        // Most loads change nothing. Cancelling and scheduling everything again each time
+        // is slow on a phone, so it is done only when the plan really differs.
+        final signature = _signatureOf(result.plan);
+        if (signature == _scheduledSignature) return;
         await _schedule(result.plan);
+        _scheduledSignature = signature;
       } catch (_) {
         // The list is still right even if the phone refused to schedule.
       }
     });
+  }
+
+  /// What the phone was last asked to schedule; null when unknown, so the next plan is always scheduled.
+  String? _scheduledSignature;
+
+  static String _signatureOf(List<PlannedNotification> plan) =>
+      plan.map((n) => '${n.id}|${n.when.millisecondsSinceEpoch}|${n.title}|${n.body}|${n.payload}').join('\n');
+
+  /// Completes when every scheduling asked for so far has been done.
+  Future<void> get whenScheduled => _scheduling;
+
+  /// Schedules again even if nothing changed: the buttons' wording follows the app's language.
+  Future<void> reschedule() {
+    _scheduledSignature = null;
+    return _loaded ? _replan(_generation) : Future.value();
   }
 
   /// Marks a reminder done and reloads. A reminder someone else already did is not a failure.
@@ -97,7 +120,24 @@ class RemindersStore extends ChangeNotifier {
   }
 
   Future<void> markDoneById(String id, String dueOn) async {
-    await RemindersApi.done(id, dueOn);
+    // It leaves the list the moment the button is pressed; the server is told after.
+    final before = _reminders;
+    final index = before.indexWhere((r) => r.id == id);
+    if (index >= 0) {
+      _reminders = [...before]..removeAt(index);
+      notifyListeners();
+    }
+    final generation = _generation;
+    try {
+      await RemindersApi.done(id, dueOn);
+    } catch (_) {
+      // Refused: it is still due, so it goes back where it was.
+      if (index >= 0 && generation == _generation) {
+        _reminders = before;
+        notifyListeners();
+      }
+      rethrow;
+    }
     await load();
   }
 
@@ -133,6 +173,7 @@ class RemindersStore extends ChangeNotifier {
       try {
         await _writeSnoozes(const {});
         await _schedule(const []);
+        _scheduledSignature = null;
       } catch (_) {
         // Nothing more to do if the phone refuses.
       }

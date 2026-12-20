@@ -29,6 +29,8 @@ void main() async {
   // One list of reminders for the whole app. Whenever it loads, the phone's
   // notifications are rescheduled from it.
   final reminders = RemindersStore(schedule: NotificationService.sync);
+  // The buttons on a notification are named in the app's language: a change of language schedules them again.
+  localeProvider.addListener(reminders.reschedule);
 
   // A button pressed on a notification: "Done" tells the server, "Snooze" stays on this phone.
   NotificationService.onAction = (actionId, payload) => handleNotificationAction(
