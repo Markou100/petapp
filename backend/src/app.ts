@@ -6,6 +6,7 @@ import userRoutes from './users/routes';
 import petRoutes from './pets/routes';
 import { invitationsRouter } from './pets/sharing-routes';
 import fileRoutes from './files/routes';
+import { devicesRouter, notificationSettingsRouter } from './push/routes';
 import { timelineRouter } from './timeline/routes';
 import reminderRoutes from './reminders/routes';
 import storeRoutes from './stores/routes';
@@ -39,6 +40,8 @@ export function createApp(): express.Express {
   app.use('/api/pets', petRoutes);
   app.use('/api/invitations', invitationsRouter);
   app.use('/api/files', fileRoutes);
+  app.use('/api/devices', devicesRouter);
+  app.use('/api/notification-settings', notificationSettingsRouter);
   app.use('/api/timeline', timelineRouter);
   app.use('/api/reminders', reminderRoutes);
   app.use('/api/stores', storeRoutes);
