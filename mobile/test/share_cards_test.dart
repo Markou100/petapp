@@ -141,6 +141,9 @@ void main() {
     // Every PNG file starts with these bytes.
     expect(shared.single.sublist(0, 4), [0x89, 0x50, 0x4e, 0x47]);
     expect(shared.single.length, greaterThan(1000));
+    // The picture is always 1080 wide, whatever the size of the phone's screen (bytes 16-19 of a PNG).
+    final width = ByteData.sublistView(shared.single, 16, 20).getUint32(0);
+    expect(width, 1080);
   });
 
   test('a pet carries the day it joined the family to and from the server', () {

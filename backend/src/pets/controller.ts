@@ -117,6 +117,9 @@ export const createPet = async (req: PetRequest, res: Response) => {
     res.status(201).json(presentPet(saved.rows[0], { role: 'owner', members_count: 1 }));
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
+    if ((error as any)?.constraint === 'pets_joined_after_birth') {
+      return sendError(res, 400, 'validation_failed', 'A pet cannot have joined the family before it was born');
+    }
     if (isDuplicateMicrochip(error)) {
       return sendError(res, 400, 'validation_failed', 'This microchip number is already registered to a pet');
     }
@@ -170,6 +173,9 @@ export const updatePet = async (req: PetRequest, res: Response) => {
     res.json(presentPet(row, { role: req.petRole }));
   } catch (error) {
     if (error instanceof AccessError) return sendAccessError(res, error);
+    if ((error as any)?.constraint === 'pets_joined_after_birth') {
+      return sendError(res, 400, 'validation_failed', 'A pet cannot have joined the family before it was born');
+    }
     if (isDuplicateMicrochip(error)) {
       return sendError(res, 400, 'validation_failed', 'This microchip number is already registered to a pet');
     }

@@ -40,11 +40,11 @@ void main() {
     final asked = <String>[];
     ApiClient.httpClient = MockClient((request) async {
       asked.add(request.url.toString());
-      return json([post(), post(id: 'f2', mine: true)]);
+      return request.url.path.endsWith('/mine') ? json([post(id: 'f2', mine: true)]) : json([post(), post(id: 'f2', mine: true)]);
     });
     await tester.pumpWidget(app(FoundPostsScreen(locate: () async => (lat: 37.97, lng: 23.73), pickPhoto: () async => null)));
     await tester.pumpAndSettle();
-    expect(asked.single, contains('lat=37.97'));
+    expect(asked.where((u) => u.contains('lat=')).single, contains('lat=37.97'));
     expect(find.text('Μικρός καφέ σκύλος'), findsNWidgets(2));
     expect(find.textContaining('2 km'), findsNWidgets(2));
     expect(find.textContaining('6911111111'), findsNWidgets(2));
@@ -55,7 +55,7 @@ void main() {
   testWidgets('without the phone’s location it says why instead of asking the server', (tester) async {
     var asked = 0;
     ApiClient.httpClient = MockClient((request) async {
-      asked += 1;
+      if (!request.url.path.endsWith('/mine')) asked += 1;
       return json([]);
     });
     await tester.pumpWidget(app(FoundPostsScreen(locate: () async => null, pickPhoto: () async => null)));
@@ -71,7 +71,7 @@ void main() {
         closed = true;
         return http.Response('', 204);
       }
-      return json(closed ? [] : [post(mine: true)]);
+      return json(closed || request.url.path.endsWith('/mine') ? [] : [post(mine: true)]);
     });
     await tester.pumpWidget(app(FoundPostsScreen(locate: () async => (lat: 37.97, lng: 23.73), pickPhoto: () async => null)));
     await tester.pumpAndSettle();
@@ -79,6 +79,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(closed, isTrue);
     expect(find.text('Μικρός καφέ σκύλος'), findsNothing);
+  });
+
+  testWidgets('a camera that cannot be used is explained, not a silent dead end', (tester) async {
+    ApiClient.httpClient = MockClient((request) async => json([]));
+    await tester.pumpWidget(app(FoundPostsScreen(locate: () async => (lat: 37.97, lng: 23.73), pickPhoto: () async => throw Exception('camera_access_denied'))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Βρήκα ένα κατοικίδιο'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets('the person’s own posts are shown even when they are far from them or have no location', (tester) async {
+    ApiClient.httpClient = MockClient((request) async => request.url.path.endsWith('/mine') ? json([post(id: 'far', mine: true)]) : json([]));
+    await tester.pumpWidget(app(FoundPostsScreen(locate: () async => null, pickPhoto: () async => null)));
+    await tester.pumpAndSettle();
+    expect(find.text('Μικρός καφέ σκύλος'), findsOneWidget);
+    expect(find.text('Κλείσιμο ανάρτησης'), findsOneWidget);
+  });
+
+  testWidgets('opened from a missing pet, it lists found pets around where that pet was last seen', (tester) async {
+    final asked = <String>[];
+    ApiClient.httpClient = MockClient((request) async {
+      asked.add(request.url.toString());
+      return json([]);
+    });
+    await tester.pumpWidget(app(FoundPostsScreen(around: (lat: 40.64, lng: 22.94), locate: () async => (lat: 37.97, lng: 23.73), pickPhoto: () async => null)));
+    await tester.pumpAndSettle();
+    expect(asked.any((u) => u.contains('lat=40.64')), isTrue);
+    expect(asked.any((u) => u.contains('lat=37.97')), isFalse);
+  });
+
+  testWidgets('someone else’s post can be reported with a reason; one’s own cannot', (tester) async {
+    final sent = <String>[];
+    ApiClient.httpClient = MockClient((request) async {
+      if (request.method == 'POST') {
+        sent.add('${request.url.path} ${request.body}');
+        return json({'reported': true}, 201);
+      }
+      return request.url.path.endsWith('/mine') ? json([]) : json([post(), post(id: 'f2', mine: true)]);
+    });
+    await tester.pumpWidget(app(FoundPostsScreen(locate: () async => (lat: 37.97, lng: 23.73), pickPhoto: () async => null)));
+    await tester.pumpAndSettle();
+    expect(find.text('Αναφορά προβλήματος'), findsOneWidget);
+    await tester.tap(find.text('Αναφορά προβλήματος'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Δεν είναι κατοικίδιο');
+    await tester.tap(find.widgetWithText(FilledButton, 'Αποστολή'));
+    await tester.pumpAndSettle();
+    expect(sent.single, contains('/api/found-posts/f1/report'));
+    expect(sent.single, contains('Δεν είναι κατοικίδιο'));
   });
 
   testWidgets('posting needs a photo: without one nothing is sent', (tester) async {

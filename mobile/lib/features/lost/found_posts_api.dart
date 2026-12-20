@@ -37,6 +37,14 @@ class FoundPostsApi {
     return data.map((p) => FoundPost.fromJson(p as Map<String, dynamic>)).toList();
   }
 
+  /// The person's own open posts, wherever they are now.
+  static Future<List<FoundPost>> mine() async {
+    final data = await ApiClient.get('/found-posts/mine') as List;
+    return data.map((p) => FoundPost.fromJson(p as Map<String, dynamic>)).toList();
+  }
+
+  static Future<void> report(String id, String reason) => ApiClient.post('/found-posts/$id/report', {'reason': reason});
+
   static Future<void> close(String id) => ApiClient.post('/found-posts/$id/close', {});
 
   /// Posts a found pet: its photo, where the phone is, and what the finder wrote.

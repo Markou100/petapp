@@ -50,5 +50,5 @@ pointsRouter.get('/', authMiddleware, asyncHandler(getPoints));
 // Public: photos of shops and places, and the page behind a door sticker.
 const publicLimit = rateLimit({ name: 'public-places', limit: 120, windowSeconds: 60, key: (req) => req.ip ?? 'unknown' });
 export const publicPlacesRouter = Router();
-publicPlacesRouter.get('/media/:name', getMedia);
+publicPlacesRouter.get('/media/:name', asyncHandler(getMedia));
 publicPlacesRouter.get('/p/:code', publicLimit, asyncHandler(stickerPage));

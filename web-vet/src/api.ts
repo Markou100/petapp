@@ -116,6 +116,17 @@ export interface Report {
   reporter_email: string;
 }
 
+export interface FoundPostRow {
+  id: string;
+  photo_url: string | null;
+  description: string | null;
+  contact: string | null;
+  created_at: string;
+  author_email: string;
+  reports: number;
+  reasons: string[];
+}
+
 export interface Flagged {
   id: string;
   name: string;
@@ -175,6 +186,8 @@ export const api = {
   adminCreatePlace: (place: PlaceInput) => request<Place>('/admin/places', send('POST', place)),
   adminUpdatePlace: (id: string, place: PlaceInput) => request<Place>(`/admin/places/${id}`, send('PUT', place)),
   adminHidePlace: (id: string, hidden: boolean) => request<Place>(`/admin/places/${id}/hidden`, send('PUT', { hidden })),
+  adminFoundPosts: () => request<FoundPostRow[]>('/admin/found-posts'),
+  adminRemoveFoundPost: (id: string) => request<null>(`/admin/found-posts/${id}`, send('DELETE')),
   adminReports: () => request<Report[]>('/admin/reports'),
   adminResolveReport: (id: string) => request<null>(`/admin/reports/${id}/resolve`, send('PUT')),
   adminFlagged: () => request<Flagged[]>('/admin/flagged'),

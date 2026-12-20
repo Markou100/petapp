@@ -36,7 +36,8 @@ function receive(receiver: multer.Multer, req: Request, res: Response, next: Nex
         ? sendError(res, 400, 'file_too_large', 'The photo is too large')
         : sendError(res, 400, 'file_rejected', 'The file was not accepted'));
     }
-    next(error);
+    // Anything else the form reader objects to is a malformed request, not a server fault.
+    sendError(res, 400, 'file_rejected', 'The request could not be read');
   });
 }
 
@@ -134,15 +135,26 @@ export const removeListingPhoto = async (req: AuthRequest, res: Response) => {
   res.status(204).send();
 };
 
-// Serves a public photo. Only names this server made are looked for.
-export const getMedia = (req: Request, res: Response) => {
+// Serves a public photo: only a name this server made, and only while a shop, a place or
+// an open found-pet post still shows it. A file that outlived its record is not served.
+export const getMedia = async (req: Request, res: Response) => {
   const name = String(req.params.name);
+  if (!NAME.test(name)) return res.status(404).end();
+  const shown = (
+    await pool.query(
+      `SELECT CASE
+         WHEN EXISTS (SELECT 1 FROM found_posts WHERE photo_name = $1 AND closed_at IS NULL) THEN 'found'
+         WHEN EXISTS (SELECT 1 FROM shops WHERE photo_name = $1) OR EXISTS (SELECT 1 FROM places WHERE photo_name = $1) THEN 'listing'
+       END AS kind`,
+      [name]
+    )
+  ).rows[0].kind;
   const location = path.join(publicDir(), name);
-  if (!NAME.test(name) || !fs.existsSync(location)) return res.status(404).end();
+  if (!shown || !fs.existsSync(location)) return res.status(404).end();
   res.setHeader('Content-Type', name.endsWith('.png') ? 'image/png' : 'image/jpeg');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-  // Kept briefly: a photo an admin takes down should stop appearing soon.
-  res.setHeader('Cache-Control', 'public, max-age=3600');
+  // A listing photo is kept briefly; a found-pet photo not at all, so it goes when its post does.
+  res.setHeader('Cache-Control', shown === 'found' ? 'no-store' : 'public, max-age=3600');
   fs.createReadStream(location).on('error', () => res.destroy()).pipe(res);
 };

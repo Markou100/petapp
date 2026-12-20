@@ -18,8 +18,8 @@ Future<Uint8List?> _renderBoundary(GlobalKey key) async {
   try {
     final boundary = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return null;
-    // Drawn larger than the screen so the shared picture is sharp.
-    final image = await boundary.toImage(pixelRatio: 3);
+    // Always 1080 pixels wide, whatever the size of the preview on this phone.
+    final image = await boundary.toImage(pixelRatio: 1080 / boundary.size.width);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     return data?.buffer.asUint8List();
   } catch (_) {
@@ -30,7 +30,14 @@ Future<Uint8List?> _renderBoundary(GlobalKey key) async {
 /// Hands the picture to the phone's share menu. The app connects to no social network.
 Future<void> _shareImage(Uint8List png) async {
   final folder = await getTemporaryDirectory();
-  final file = File('${folder.path}/petapp-card.png');
+  // A name of its own, so a second card never replaces one a share is still reading.
+  final file = File('${folder.path}/petapp-card-${DateTime.now().microsecondsSinceEpoch}.png');
+  // Cards from earlier shares hold the pet's photo: they are cleared before a new one is made.
+  try {
+    await for (final old in folder.list()) {
+      if (old is File && old.uri.pathSegments.last.startsWith('petapp-card-')) await old.delete();
+    }
+  } catch (_) {}
   await file.writeAsBytes(png, flush: true);
   await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'image/png')]));
 }

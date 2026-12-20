@@ -19,7 +19,11 @@ class FoundPostsScreen extends StatefulWidget {
   final Future<Place?> Function() locate;
   final Future<PickedPhoto?> Function() pickPhoto;
 
-  const FoundPostsScreen({super.key, this.locate = phonePlace, this.pickPhoto = _pickFromPhone});
+  /// When given, the list is of pets found around this point (where a pet went missing)
+  /// instead of around the phone.
+  final Place? around;
+
+  const FoundPostsScreen({super.key, this.around, this.locate = phonePlace, this.pickPhoto = _pickFromPhone});
 
   @override
   State<FoundPostsScreen> createState() => _FoundPostsScreenState();
@@ -27,7 +31,6 @@ class FoundPostsScreen extends StatefulWidget {
 
 class _FoundPostsScreenState extends State<FoundPostsScreen> {
   List<FoundPost>? _posts;
-  Place? _here;
   bool _noPlace = false;
   Object? _error;
   bool _busy = false;
@@ -40,17 +43,15 @@ class _FoundPostsScreenState extends State<FoundPostsScreen> {
 
   Future<void> _load() async {
     try {
-      final here = _here ?? await widget.locate();
-      if (here == null) {
-        if (mounted) setState(() => _noPlace = true);
-        return;
-      }
-      final posts = await FoundPostsApi.near(here);
+      // A person's own posts are always shown, so they can be closed from anywhere.
+      final mine = await FoundPostsApi.mine();
+      final here = widget.around ?? await widget.locate();
+      final near = here == null ? const <FoundPost>[] : await FoundPostsApi.near(here);
+      final ids = near.map((p) => p.id).toSet();
       if (mounted) {
         setState(() {
-          _here = here;
-          _noPlace = false;
-          _posts = posts;
+          _noPlace = here == null;
+          _posts = [...near, ...mine.where((p) => !ids.contains(p.id))];
           _error = null;
         });
       }
@@ -76,12 +77,20 @@ class _FoundPostsScreenState extends State<FoundPostsScreen> {
   Future<void> _post() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final here = _here ?? await widget.locate();
+    // A found pet is posted from where the phone is now, asked afresh each time.
+    final here = await widget.locate();
     if (here == null) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.foundNeedPlace)));
       return;
     }
-    final photo = await widget.pickPhoto();
+    PickedPhoto? photo;
+    try {
+      photo = await widget.pickPhoto();
+    } catch (_) {
+      // The camera could not be used (no permission, or no camera).
+      messenger.showSnackBar(SnackBar(content: Text(l10n.foundNeedPhoto)));
+      return;
+    }
     if (!mounted) return;
     if (photo == null) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.foundNeedPhoto)));
@@ -107,7 +116,32 @@ class _FoundPostsScreenState extends State<FoundPostsScreen> {
       ),
     );
     if (send != true) return;
-    await _run(() => FoundPostsApi.create(photo: photo, at: here, description: description.text.trim(), contact: contact.text.trim()));
+    final taken = photo;
+    await _run(() => FoundPostsApi.create(photo: taken, at: here, description: description.text.trim(), contact: contact.text.trim()));
+  }
+
+  Future<void> _report(FoundPost post) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.placeReport),
+        content: TextField(controller: controller, maxLength: 500, maxLines: 3, autofocus: true, decoration: InputDecoration(hintText: l10n.placeReportHint)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: Text(l10n.placeReportSend)),
+        ],
+      ),
+    );
+    if (reason == null || reason.isEmpty) return;
+    try {
+      await FoundPostsApi.report(post.id, reason);
+      messenger.showSnackBar(SnackBar(content: Text(l10n.placeReportThanks)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(l10n, e))));
+    }
   }
 
   @override
@@ -125,14 +159,13 @@ class _FoundPostsScreenState extends State<FoundPostsScreen> {
           padding: const EdgeInsets.only(bottom: 96),
           children: [
             Padding(padding: const EdgeInsets.all(16), child: Text(l10n.foundExplain)),
-            if (_noPlace)
-              Padding(padding: const EdgeInsets.all(24), child: Text(l10n.foundNeedPlace, textAlign: TextAlign.center))
-            else if (posts == null)
+            if (_noPlace) Padding(padding: const EdgeInsets.all(24), child: Text(l10n.foundNeedPlace, textAlign: TextAlign.center)),
+            if (posts == null)
               Padding(
                 padding: const EdgeInsets.all(32),
                 child: Center(child: _error == null ? const CircularProgressIndicator() : Text(errorText(l10n, _error!))),
               )
-            else if (posts.isEmpty)
+            else if (posts.isEmpty && !_noPlace)
               Padding(padding: const EdgeInsets.all(24), child: Text(l10n.foundNone, textAlign: TextAlign.center)),
             for (final post in posts ?? const <FoundPost>[])
               Card(
@@ -151,6 +184,11 @@ class _FoundPostsScreenState extends State<FoundPostsScreen> {
                       if (post.description != null) Text(post.description!, style: Theme.of(context).textTheme.titleMedium),
                       if (post.distanceKm != null) Text(l10n.helpAway('${post.distanceKm}')),
                       if (post.contact != null) Text(l10n.foundContact(post.contact!)),
+                      if (!post.mine)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(onPressed: _busy ? null : () => _report(post), child: Text(l10n.placeReport)),
+                        ),
                       if (post.mine)
                         Align(
                           alignment: Alignment.centerRight,

@@ -617,7 +617,7 @@
   "foundIFound": "I found a pet",
   "foundNeedPhoto": "A photo of the pet is needed",
   "foundDescription": "What it looks like, where you found it",
-  "foundContactField": "How its owner can reach you",
+  "foundContactField": "How its owner can reach you (shown to people nearby in the app)",
   "foundPost": "Post",
   "foundClose": "Close the post",
   "foundPlaceNote": "Your place is shown only as an area, to about a kilometre."
