@@ -117,7 +117,8 @@ describe('the page a finder sees', () => {
     expect((await api().get(`/c/${code}/photo`)).status).toBe(404);
     const photo = await addFile(rex, 'photo.png');
     await testPool.query('UPDATE pets SET photo_file_id = $1 WHERE id = $2', [photo, rex]);
-    expect([200, 410]).toContain((await api().get(`/c/${code}/photo`)).status);
+    // The stored bytes do not exist here; real delivery is covered in stage5-review.test.ts.
+    expect((await api().get(`/c/${code}/photo`)).status).toBe(410);
   });
 });
 

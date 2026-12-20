@@ -8,6 +8,7 @@ import { sendError } from '../http/errors';
 import { AccessError, PetRequest, sendAccessError, withPetLocked } from '../pets/access';
 import { storedPath } from '../files/storage';
 import { notify } from '../push/notify';
+import { stripImageMetadata } from './metadata';
 import { escapeHtml, Lang, pickLanguage, sendPage, sendUnavailable } from './pages';
 
 // No 0/O, 1/I/L: a code may be read off a tag and typed.
@@ -68,7 +69,7 @@ export const setCollarPhone = async (req: PetRequest, res: Response) => {
   }
   try {
     await withPetLocked(pool, req.petId!, req.userId!, 'manage', (client) =>
-      client.query('UPDATE pets SET collar_phone = $1, updated_at = NOW() WHERE id = $2', [phone, req.petId])
+      client.query('UPDATE pets SET collar_phone = $1, collar_phone_by = $2, updated_at = NOW() WHERE id = $3', [phone, phone ? req.userId : null, req.petId])
     );
     res.json(present(await codeOfPet(pool, req.petId!), phone));
   } catch (error) {
@@ -165,12 +166,16 @@ export const foundScript = (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  // The place is read only while the box is ticked, and looked at again when the phone
+  // answers (which can be seconds later). The button waits meanwhile, so a ticked box
+  // never sends the report without the place by accident.
   res.send(
     `(function(){var box=document.getElementById('share-location');if(!box||!navigator.geolocation)return;` +
-      `box.addEventListener('change',function(){var lat=document.getElementById('lat'),lng=document.getElementById('lng');` +
-      `if(!box.checked){lat.value='';lng.value='';return;}` +
-      `navigator.geolocation.getCurrentPosition(function(p){lat.value=p.coords.latitude;lng.value=p.coords.longitude;},` +
-      `function(){box.checked=false;},{enableHighAccuracy:true,timeout:15000});});})();`
+      `var lat=document.getElementById('lat'),lng=document.getElementById('lng'),btn=document.querySelector('button[type=submit]');` +
+      `box.addEventListener('change',function(){lat.value='';lng.value='';if(!box.checked){btn.disabled=false;return;}` +
+      `btn.disabled=true;` +
+      `navigator.geolocation.getCurrentPosition(function(p){if(!box.checked)return;lat.value=p.coords.latitude;lng.value=p.coords.longitude;btn.disabled=false;},` +
+      `function(){box.checked=false;btn.disabled=false;},{enableHighAccuracy:true,timeout:15000});});})();`
   );
 };
 
@@ -183,11 +188,17 @@ export const collarPhoto = async (req: Request, res: Response) => {
   if (!file) return res.status(404).end();
   const location = storedPath(file.stored_name);
   if (!fs.existsSync(location)) return res.status(410).end();
+  // A photo can carry where it was taken. That is removed before a stranger gets it;
+  // a kind of image that cannot be cleaned is not shown.
+  const cleaned = stripImageMetadata(await fs.promises.readFile(location), file.mime);
+  if (!cleaned) return res.status(404).end();
   res.setHeader('Content-Type', file.mime);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-  fs.createReadStream(location).on('error', () => res.destroy()).pipe(res);
+  res.send(cleaned);
 };
 
 function text(value: unknown, max: number): string | null {
@@ -220,6 +231,12 @@ export const reportFound = async (req: Request, res: Response) => {
     if (!pet) {
       await client.query('ROLLBACK');
       return sendUnavailable(req, res);
+    }
+    // The tag may have been replaced a moment ago, while this report waited its turn.
+    const stillInUse = await client.query('SELECT 1 FROM collar_codes WHERE code = $1 AND pet_id = $2 AND replaced_at IS NULL', [String(req.params.code), link.petId]);
+    if (stillInUse.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return sendRetired(req, res);
     }
     const recent = await client.query("SELECT count(*)::int AS n FROM found_reports WHERE pet_id = $1 AND created_at > NOW() - interval '1 day'", [link.petId]);
     if (recent.rows[0].n >= REPORTS_PER_PET_PER_DAY) {

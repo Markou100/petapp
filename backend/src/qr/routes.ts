@@ -28,9 +28,9 @@ publicQrRouter.get('/v/:token', publicLimit, asyncHandler(vetPage));
 publicQrRouter.get('/v/:token/files/:fileId', publicLimit, asyncHandler(vetFile));
 
 // One address may send a few reports about one pet, not a stream of them.
-const foundLimit = rateLimit({ name: 'found-report', limit: 5, windowSeconds: 3600, key: (req) => `${req.ip ?? 'unknown'}:${req.params.code}` });
+const foundLimit = rateLimit({ name: 'found-report', limit: 5, windowSeconds: 3600, key: (req) => `${req.ip ?? 'unknown'}:${/^[A-Z2-9]{10}$/.test(String(req.params.code)) ? req.params.code : 'invalid'}` });
 
 publicQrRouter.get('/c/found.js', foundScript);
 publicQrRouter.get('/c/:code', publicLimit, asyncHandler(collarPage));
 publicQrRouter.get('/c/:code/photo', publicLimit, asyncHandler(collarPhoto));
-publicQrRouter.post('/c/:code/found', foundLimit, express.urlencoded({ extended: false, limit: '20kb' }), asyncHandler(reportFound));
+publicQrRouter.post('/c/:code/found', publicLimit, foundLimit, express.urlencoded({ extended: false, limit: '20kb' }), asyncHandler(reportFound));

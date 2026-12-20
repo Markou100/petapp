@@ -300,7 +300,7 @@
     }
   },
   "vetCodeNotOpened": "Not opened yet",
-  "vetCodeOpened": "Opened {count} times, last at {time}",
+  "vetCodeOpened": "Link loaded {count, plural, =1{once} other{{count} times}}, last at {time}",
   "@vetCodeOpened": {
     "placeholders": {
       "count": {

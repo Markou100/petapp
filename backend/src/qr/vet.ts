@@ -112,7 +112,8 @@ export const vetPage = async (req: Request, res: Response) => {
 
   const pet = (await pool.query('SELECT name, species, breed, date_of_birth, weight_kg FROM pets WHERE id = $1', [link.petId])).rows[0];
   if (!pet) return sendUnavailable(req, res);
-  await pool.query(
+  // A link preview asks only for the headers; that is not a vet reading the record.
+  if (req.method === 'GET') await pool.query(
     'UPDATE vet_codes SET open_count = open_count + 1, first_opened_at = COALESCE(first_opened_at, NOW()), last_opened_at = NOW() WHERE id = $1',
     [link.codeId]
   );
@@ -169,7 +170,7 @@ export const vetFile = async (req: Request, res: Response) => {
   if (!link || !UUID.test(fileId)) return sendUnavailable(req, res);
 
   const found = await pool.query(
-    `SELECT f.stored_name, f.mime FROM files f
+    `SELECT f.stored_name, f.mime, f.original_name FROM files f
      WHERE f.id = $1 AND f.pet_id = $2
        AND EXISTS (SELECT 1 FROM timeline_entry_files ef JOIN timeline_entries en ON en.id = ef.entry_id
                    WHERE ef.file_id = f.id AND en.pet_id = $2)`,
@@ -182,7 +183,13 @@ export const vetFile = async (req: Request, res: Response) => {
   if (!fs.existsSync(location)) return res.status(410).end();
 
   res.setHeader('Content-Type', file.mime);
-  res.setHeader('Content-Disposition', 'inline');
+  if (file.mime === 'application/pdf') {
+    // Browsers do not show a PDF inside a locked-down frame, so it is handed over as a download.
+    const name = String(file.original_name || '').replace(/[^A-Za-z0-9._ -]/g, '_').slice(0, 100).trim() || 'document.pdf';
+    res.setHeader('Content-Disposition', `attachment; filename="${name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf`}"`);
+  } else {
+    res.setHeader('Content-Disposition', 'inline');
+  }
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');

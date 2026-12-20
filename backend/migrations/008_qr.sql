@@ -31,6 +31,8 @@ CREATE UNIQUE INDEX idx_collar_codes_active ON collar_codes(pet_id) WHERE replac
 
 -- A phone number an owner chose to show on the collar page. Empty means contact goes through the app.
 ALTER TABLE pets ADD COLUMN collar_phone VARCHAR(20);
+-- Who chose to show it. The number goes when that person stops being an owner.
+ALTER TABLE pets ADD COLUMN collar_phone_by UUID REFERENCES users(id) ON DELETE SET NULL;
 
 CREATE TABLE found_reports (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

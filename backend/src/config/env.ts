@@ -57,6 +57,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 
   const publicUrl = (source.PUBLIC_URL || '').replace(/\/+$/, '') || `http://localhost:${port}`;
   if (source.PUBLIC_URL && !/^https?:\/\/[^\s/]+/.test(source.PUBLIC_URL)) problems.push('PUBLIC_URL must be a web address, such as https://petapp.example');
+  // The links carry the key to a pet's record, and browsers share a location only over https.
+  if (nodeEnv === 'production' && source.PUBLIC_URL && !source.PUBLIC_URL.startsWith('https://')) problems.push('PUBLIC_URL must start with https:// in production');
   if (nodeEnv === 'production' && !source.PUBLIC_URL) problems.push('PUBLIC_URL is required in production: QR codes carry it');
 
   // The Firebase service account, as base64 of its JSON file. Missing means notifications

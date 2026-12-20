@@ -110,6 +110,9 @@ export async function deleteAccount(pool: Pool, userId: string, uploadsDir: stri
       [userId]
     );
 
+    // A phone number this person chose to show on a collar page comes down with them.
+    await client.query('UPDATE pets SET collar_phone = NULL, collar_phone_by = NULL WHERE collar_phone_by = $1', [userId]);
+
     // A shop outlives the account that registered it.
     await client.query('UPDATE stores SET owner_id = NULL WHERE owner_id = $1', [userId]);
     await client.query('UPDATE stores SET approved_by = NULL WHERE approved_by = $1', [userId]);

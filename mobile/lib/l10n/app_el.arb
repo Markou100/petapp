@@ -220,7 +220,7 @@
   "vetCodeNew": "Νέος κωδικός",
   "vetCodeExpires": "Ισχύει έως {time}",
   "vetCodeNotOpened": "Δεν έχει ανοιχτεί ακόμη",
-  "vetCodeOpened": "Ανοίχτηκε {count} φορές, τελευταία {time}",
+  "vetCodeOpened": "Ο σύνδεσμος φορτώθηκε {count, plural, =1{1 φορά} other{{count} φορές}}, τελευταία {time}",
   "vetCodeShare": "Αποστολή συνδέσμου",
   "collarCode": "Κωδικός κολάρου",
   "collarCodeHint": "Κωδικός στο κολάρο για να σας ειδοποιήσει όποιος το βρει",

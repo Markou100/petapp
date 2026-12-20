@@ -90,6 +90,8 @@ class _VetCodeScreenState extends State<VetCodeScreen> {
       );
     } else {
       body = SingleChildScrollView(
+        // Pulling down refreshes the "opened" line even when everything fits on screen.
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

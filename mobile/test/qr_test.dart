@@ -84,7 +84,7 @@ void main() {
     await tester.pumpWidget(app(const VetCodeScreen(petId: 'p1', petName: 'Rex')));
     await tester.pumpAndSettle();
     expect(find.byType(QrImageView), findsOneWidget);
-    expect(find.textContaining('Ανοίχτηκε 3 φορές'), findsOneWidget);
+    expect(find.textContaining('φορτώθηκε 3 φορές'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Ακύρωση κωδικού'));
     await tester.tap(find.text('Ακύρωση κωδικού'));
