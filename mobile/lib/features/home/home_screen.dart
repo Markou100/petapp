@@ -96,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   backgroundColor: theme.colorScheme.primaryContainer,
                   child: pet.photoUrl == null
                       ? initial
-                      : ClipOval(child: SizedBox.expand(child: AuthedImage(pet.photoUrl!, placeholder: Center(child: initial)))),
+                      : ClipOval(child: SizedBox.expand(child: AuthedImage(pet.photoUrl!, placeholder: Center(child: initial), cacheWidth: imageCacheWidth(context, 72)))),
                 ),
               ),
               const SizedBox(height: 6),

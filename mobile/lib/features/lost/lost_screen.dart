@@ -16,7 +16,7 @@ class LostScreen extends StatefulWidget {
   final bool isOwner;
   final Future<Place?> Function() locate;
 
-  const LostScreen({super.key, required this.petId, required this.petName, required this.isOwner, this.locate = phonePlace});
+  const LostScreen({super.key, required this.petId, required this.petName, required this.isOwner, this.locate = freshPhonePlace});
 
   @override
   State<LostScreen> createState() => _LostScreenState();

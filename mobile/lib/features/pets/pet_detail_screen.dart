@@ -177,6 +177,7 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
               : AuthedImage(
                   _pet.photoUrl!,
                   placeholder: Icon(Icons.pets, size: 48, color: theme.colorScheme.onPrimaryContainer),
+                  cacheWidth: imageCacheWidth(context, 112),
                 ),
         ),
       ),

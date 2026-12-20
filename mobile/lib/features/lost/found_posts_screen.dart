@@ -7,6 +7,9 @@ import '../../core/config.dart';
 import '../../core/location.dart';
 import 'found_posts_api.dart';
 
+/// A post records a place, so the phone is asked afresh, unless a test supplied its own.
+Future<Place?> freshPhonePlaceOr(Future<Place?> Function() locate) => identical(locate, phonePlace) ? freshPhonePlace() : locate();
+
 Future<PickedPhoto?> _pickFromPhone() async {
   // Kept small: enough to recognise a pet, and well under the server's limit.
   final picked = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
@@ -43,8 +46,9 @@ class _FoundPostsScreenState extends State<FoundPostsScreen> {
 
   Future<void> _load() async {
     try {
-      // A person's own posts are always shown, so they can be closed from anywhere.
+      // A person's own posts need no location: they are shown first, and can be closed from anywhere.
       final mine = await FoundPostsApi.mine();
+      if (mounted && _posts == null) setState(() => _posts = mine);
       final here = widget.around ?? await widget.locate();
       final near = here == null ? const <FoundPost>[] : await FoundPostsApi.near(here);
       final ids = near.map((p) => p.id).toSet();
@@ -78,7 +82,7 @@ class _FoundPostsScreenState extends State<FoundPostsScreen> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     // A found pet is posted from where the phone is now, asked afresh each time.
-    final here = await widget.locate();
+    final here = await freshPhonePlaceOr(widget.locate);
     if (here == null) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.foundNeedPlace)));
       return;

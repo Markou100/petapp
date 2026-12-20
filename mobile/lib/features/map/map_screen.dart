@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:petapp/l10n/app_localizations.dart';
@@ -13,25 +15,63 @@ export '../../core/location.dart' show Place;
 
 typedef MapBuilder = Widget Function(List<Listing> listings, Place? centre, void Function(Listing) onTap);
 
-Widget _googleMap(List<Listing> listings, Place? centre, void Function(Listing) onTap) {
-  final pinned = listings.where((l) => l.hasPosition).toList();
-  // Athens, until the phone says where it is.
-  final target = centre != null ? LatLng(centre.lat, centre.lng) : const LatLng(37.9838, 23.7275);
-  return GoogleMap(
-    initialCameraPosition: CameraPosition(target: target, zoom: 13),
-    myLocationEnabled: centre != null,
-    myLocationButtonEnabled: centre != null,
-    markers: {
-      for (final listing in pinned)
-        Marker(
-          markerId: MarkerId('${listing.type}:${listing.id}'),
-          position: LatLng(listing.lat!, listing.lng!),
-          icon: BitmapDescriptor.defaultMarkerWithHue(listing.isPlace ? BitmapDescriptor.hueGreen : BitmapDescriptor.hueOrange),
-          infoWindow: InfoWindow(title: listing.name),
-          onTap: () => onTap(listing),
-        ),
-    },
-  );
+Widget _googleMap(List<Listing> listings, Place? centre, void Function(Listing) onTap) =>
+    _ListingsMap(listings: listings, centre: centre, onTap: onTap);
+
+/// The map itself. It opens on Athens and moves to the person as soon as the phone says
+/// where they are: the position usually arrives after the map is already on screen.
+class _ListingsMap extends StatefulWidget {
+  final List<Listing> listings;
+  final Place? centre;
+  final void Function(Listing) onTap;
+
+  const _ListingsMap({required this.listings, required this.centre, required this.onTap});
+
+  @override
+  State<_ListingsMap> createState() => _ListingsMapState();
+}
+
+class _ListingsMapState extends State<_ListingsMap> {
+  GoogleMapController? _controller;
+  bool _moved = false;
+
+  void _moveToPerson() {
+    final centre = widget.centre;
+    final controller = _controller;
+    if (_moved || centre == null || controller == null) return;
+    _moved = true;
+    controller.animateCamera(CameraUpdate.newLatLng(LatLng(centre.lat, centre.lng)));
+  }
+
+  @override
+  void didUpdateWidget(_ListingsMap old) {
+    super.didUpdateWidget(old);
+    _moveToPerson();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final centre = widget.centre;
+    return GoogleMap(
+      initialCameraPosition: CameraPosition(target: centre != null ? LatLng(centre.lat, centre.lng) : const LatLng(37.9838, 23.7275), zoom: 13),
+      onMapCreated: (controller) {
+        _controller = controller;
+        _moved = widget.centre != null;
+      },
+      myLocationEnabled: centre != null,
+      myLocationButtonEnabled: centre != null,
+      markers: {
+        for (final listing in widget.listings.where((l) => l.hasPosition))
+          Marker(
+            markerId: MarkerId('${listing.type}:${listing.id}'),
+            position: LatLng(listing.lat!, listing.lng!),
+            icon: BitmapDescriptor.defaultMarkerWithHue(listing.isPlace ? BitmapDescriptor.hueGreen : BitmapDescriptor.hueOrange),
+            infoWindow: InfoWindow(title: listing.name),
+            onTap: () => widget.onTap(listing),
+          ),
+      },
+    );
+  }
 }
 
 /// Shops and pet-friendly places, on a map and in a list, nearest first.
@@ -67,28 +107,34 @@ class _MapScreenState extends State<MapScreen> {
           _error = null;
         });
       }
-      // Each of these only improves what is already on screen.
-      final points = await PlacesApi.points().catchError((_) => _points);
-      final here = await widget.locate();
-      if (mounted) {
-        setState(() {
-          _points = points;
-          _here = here;
-        });
-      }
+      // Each of these only improves what is already on screen, and neither waits for the other.
+      unawaited(PlacesApi.points().then((points) {
+        if (mounted) setState(() => _points = points);
+      }).catchError((_) {}));
+      unawaited(widget.locate().then((here) {
+        if (mounted && here != null) setState(() => _here = here);
+      }).catchError((_) {}));
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
   }
 
+  // Sorted once per change of list, filter or position, not on every repaint.
+  List<Listing>? _sorted;
+  Object? _sortedFor;
+
   List<Listing> get _shown {
+    final key = (_listings, _filter, _here);
+    if (_sorted != null && _sortedFor == key) return _sorted!;
     final all = (_listings ?? const <Listing>[]).where((l) => _filter == 'all' || (_filter == 'place') == l.isPlace).toList();
     final here = _here;
     if (here != null) {
       // Nearest first; what has no place on the map goes last.
-      all.sort((a, b) => (a.metresFrom(here) ?? double.infinity).compareTo(b.metresFrom(here) ?? double.infinity));
+      final distance = {for (final l in all) l: l.metresFrom(here) ?? double.infinity};
+      all.sort((a, b) => distance[a]!.compareTo(distance[b]!));
     }
-    return all;
+    _sortedFor = key;
+    return _sorted = all;
   }
 
   String _kind(AppLocalizations l10n, Listing listing) {

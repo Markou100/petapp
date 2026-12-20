@@ -34,8 +34,7 @@ class _SharingScreenState extends State<SharingScreen> {
 
   Future<void> _load() async {
     try {
-      final members = await SharingApi.members(_petId);
-      final invitations = await SharingApi.invitations(_petId);
+      final (members, invitations) = await (SharingApi.members(_petId), SharingApi.invitations(_petId)).wait;
       if (!mounted) return;
       setState(() {
         _members = members;
@@ -51,6 +50,9 @@ class _SharingScreenState extends State<SharingScreen> {
 
   /// Runs a change, then reloads. A refusal is shown and nothing else happens.
   Future<void> _change(Future<void> Function() action) async {
+    // One change at a time: a second tap while the first is on its way does nothing.
+    if (_changing) return;
+    _changing = true;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -58,8 +60,12 @@ class _SharingScreenState extends State<SharingScreen> {
       await _load();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l10n, e))));
+    } finally {
+      _changing = false;
     }
   }
+
+  bool _changing = false;
 
   Future<void> _invite() async {
     final l10n = AppLocalizations.of(context);

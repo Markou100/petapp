@@ -77,7 +77,7 @@ class _PetsScreenState extends State<PetsScreen> {
                 leading: CircleAvatar(
                   child: pet.photoUrl == null
                       ? initial
-                      : ClipOval(child: SizedBox.expand(child: AuthedImage(pet.photoUrl!, placeholder: Center(child: initial)))),
+                      : ClipOval(child: SizedBox.expand(child: AuthedImage(pet.photoUrl!, placeholder: Center(child: initial), cacheWidth: imageCacheWidth(context, 72)))),
                 ),
                 title: Text(pet.name),
                 subtitle: Text([

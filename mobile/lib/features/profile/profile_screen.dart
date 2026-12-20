@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../auth/auth_provider.dart';
+import 'notification_settings_screen.dart';
 import 'settings_screen.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 import '../pets/pets_screen.dart';
@@ -46,12 +47,6 @@ class ProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 32),
           ListTile(
-            leading: const Icon(Icons.edit),
-            title: const Text('Edit Profile'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {},
-          ),
-          ListTile(
             leading: const Icon(Icons.pets),
             title: Text(AppLocalizations.of(context).myPets),
             trailing: const Icon(Icons.chevron_right),
@@ -70,25 +65,46 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.notifications),
-            title: const Text('Notifications'),
+            leading: const Icon(Icons.notifications_outlined),
+            title: Text(AppLocalizations.of(context).notifSettings),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {},
-          ),
-          ListTile(
-            leading: const Icon(Icons.help),
-            title: const Text('Help & Support'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {},
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const NotificationSettingsScreen()),
+            ),
           ),
           const Divider(),
-          ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text('Logout', style: TextStyle(color: Colors.red)),
-            onTap: () => auth.logout(),
-          ),
+          const _SignOutTile(),
         ],
       ),
+    );
+  }
+}
+
+/// Signing out tells the server first, which can take a moment: the row shows it is
+/// working and cannot be pressed twice.
+class _SignOutTile extends StatefulWidget {
+  const _SignOutTile();
+
+  @override
+  State<_SignOutTile> createState() => _SignOutTileState();
+}
+
+class _SignOutTileState extends State<_SignOutTile> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colour = Theme.of(context).colorScheme.error;
+    return ListTile(
+      leading: _busy ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(Icons.logout, color: colour),
+      title: Text(AppLocalizations.of(context).signOut, style: TextStyle(color: colour)),
+      enabled: !_busy,
+      onTap: () async {
+        setState(() => _busy = true);
+        await context.read<AuthProvider>().logout();
+        if (mounted) setState(() => _busy = false);
+      },
     );
   }
 }

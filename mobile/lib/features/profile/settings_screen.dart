@@ -28,6 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _loadSettings() async {
     final available = await BiometricService.isAvailable();
     final enabled = await BiometricService.isEnabled();
+    if (!mounted) return;
     setState(() {
       _biometricAvailable = available;
       _biometricEnabled = enabled;
@@ -41,7 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final authenticated = await BiometricService.authenticate();
     if (!authenticated) return;
     await BiometricService.setEnabled(value);
-    setState(() => _biometricEnabled = value);
+    if (mounted) setState(() => _biometricEnabled = value);
   }
 
   @override

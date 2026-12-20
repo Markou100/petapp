@@ -34,8 +34,7 @@ class _CollarCodeScreenState extends State<CollarCodeScreen> {
 
   Future<void> _load() async {
     try {
-      final code = await QrApi.collarCode(widget.petId);
-      final reports = await QrApi.foundReports(widget.petId);
+      final (code, reports) = await (QrApi.collarCode(widget.petId), QrApi.foundReports(widget.petId)).wait;
       if (mounted) {
         setState(() {
           _code = code;

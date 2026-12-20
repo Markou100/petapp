@@ -24,9 +24,27 @@ class ApiClient {
   /// Replaced in tests.
   static http.Client httpClient = http.Client();
 
-  static Future<String?> getToken() => _storage.read(key: 'token');
-  static Future<void> setToken(String token) => _storage.write(key: 'token', value: token);
-  static Future<void> clearToken() => _storage.delete(key: 'token');
+  /// How long a request may take before the app gives up on it. A connection that
+  /// stalls must not leave a screen waiting for ever.
+  static Duration requestTimeout = const Duration(seconds: 15);
+  static Duration uploadTimeout = const Duration(seconds: 60);
+
+  /// The sign-in as last read or set, for places that cannot wait for storage (showing a
+  /// picture in the first frame). Requests still read storage, which is the truth.
+  static String? get tokenNow => _tokenNow;
+  static String? _tokenNow;
+
+  static Future<String?> getToken() async => _tokenNow = await _storage.read(key: 'token');
+
+  static Future<void> setToken(String token) async {
+    _tokenNow = token;
+    await _storage.write(key: 'token', value: token);
+  }
+
+  static Future<void> clearToken() async {
+    _tokenNow = null;
+    await _storage.delete(key: 'token');
+  }
 
   static Future<Map<String, String>> _headers() async {
     final token = await getToken();
@@ -40,7 +58,7 @@ class ApiClient {
     final response = await httpClient.get(
       Uri.parse('$apiBaseUrl$path'),
       headers: await _headers(),
-    );
+    ).timeout(requestTimeout);
     return handleResponse(response);
   }
 
@@ -49,7 +67,7 @@ class ApiClient {
       Uri.parse('$apiBaseUrl$path'),
       headers: await _headers(),
       body: jsonEncode(body),
-    );
+    ).timeout(requestTimeout);
     return handleResponse(response);
   }
 
@@ -58,7 +76,7 @@ class ApiClient {
       Uri.parse('$apiBaseUrl$path'),
       headers: await _headers(),
       body: jsonEncode(body),
-    );
+    ).timeout(requestTimeout);
     return handleResponse(response);
   }
 
@@ -67,7 +85,7 @@ class ApiClient {
       Uri.parse('$apiBaseUrl$path'),
       headers: await _headers(),
       body: body == null ? null : jsonEncode(body),
-    );
+    ).timeout(requestTimeout);
     return handleResponse(response);
   }
 
@@ -112,8 +130,8 @@ class ApiClient {
 
     request.files.add(await http.MultipartFile.fromPath(fieldName, file.path));
 
-    final streamedResponse = await httpClient.send(request);
-    final response = await http.Response.fromStream(streamedResponse);
+    final streamedResponse = await httpClient.send(request).timeout(uploadTimeout);
+    final response = await http.Response.fromStream(streamedResponse).timeout(uploadTimeout);
 
     return handleResponse(response) as Map<String, dynamic>;
   }
@@ -124,7 +142,7 @@ class ApiClient {
     final response = await httpClient.get(
       Uri.parse(getImageUrl(path)),
       headers: {if (token != null) 'Authorization': 'Bearer $token'},
-    );
+    ).timeout(uploadTimeout);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(response.statusCode, 'Request failed (${response.statusCode})');
     }

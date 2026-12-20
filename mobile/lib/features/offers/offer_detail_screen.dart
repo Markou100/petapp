@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -40,10 +42,8 @@ class _OfferDetailScreenState extends State<OfferDetailScreen> {
   }
 
   Future<void> _order(Uri link) async {
-    // Counted for the shop; the link opens whether or not the count got through.
-    try {
-      await OffersApi.tap(widget.offerId);
-    } catch (_) {}
+    // Counted for the shop in the background; the link opens at once either way.
+    unawaited(OffersApi.tap(widget.offerId).catchError((_) {}));
     await widget.open(link);
   }
 

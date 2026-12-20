@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/lazy_indexed_stack.dart';
 import '../../core/notification_service.dart';
 import '../../core/push_service.dart';
 import '../reminders/reminders_store.dart';
@@ -38,21 +39,30 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
   // Someone else may have marked a shared reminder done while the app was in the background.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) context.read<RemindersStore>().load();
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    // Coming back from a permission prompt, the camera or the share menu also counts as
+    // "resumed"; once a minute is enough.
+    final now = DateTime.now();
+    if (_lastResumeReload != null && now.difference(_lastResumeReload!) < const Duration(minutes: 1)) return;
+    _lastResumeReload = now;
+    context.read<RemindersStore>().load();
   }
 
-  final _screens = const [
-    HomeScreen(),
-    MapScreen(),
-    OffersScreen(),
-    ProfileScreen(),
+  // Each tab is built when first opened and then kept, so switching tabs is instant.
+  static final _tabs = <WidgetBuilder>[
+    (_) => const HomeScreen(),
+    (_) => const MapScreen(),
+    (_) => const OffersScreen(),
+    (_) => const ProfileScreen(),
   ];
+
+  DateTime? _lastResumeReload;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: LazyIndexedStack(index: _currentIndex, builders: _tabs),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (index) => setState(() => _currentIndex = index),

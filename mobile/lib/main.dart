@@ -9,6 +9,7 @@ import 'core/notification_service.dart';
 import 'core/locale_provider.dart';
 import 'features/reminders/notification_plan.dart';
 import 'features/reminders/reminders_store.dart';
+import 'core/api_client.dart';
 import 'core/push_service.dart';
 import 'package:petapp/l10n/app_localizations.dart';
 
@@ -29,6 +30,8 @@ void main() async {
   // One list of reminders for the whole app. Whenever it loads, the phone's
   // notifications are rescheduled from it.
   final reminders = RemindersStore(schedule: NotificationService.sync);
+  // The buttons on a notification are named in the app's language: a change of language schedules them again.
+  localeProvider.addListener(reminders.reschedule);
 
   // A button pressed on a notification: "Done" tells the server, "Snooze" stays on this phone.
   NotificationService.onAction = (actionId, payload) => handleNotificationAction(
@@ -46,13 +49,18 @@ void main() async {
 
   // Notifications from the server, when the app was built with Firebase settings.
   // A quiet "reminders changed" message makes this phone refresh and reschedule.
-  final push = await startPush(
+  // Started without holding up the first screen.
+  startPush(
     reloadReminders: reminders.load,
     locale: () => localeProvider.locale.languageCode,
-  );
-  PushHolder.coordinator = push;
-  if (push != null) localeProvider.addListener(push.onLocaleChanged);
-  AuthProvider.beforeSignOut = push == null ? null : push.onSignedOut;
+  ).then((push) {
+    if (push == null) return;
+    PushHolder.coordinator = push;
+    localeProvider.addListener(push.onLocaleChanged);
+    AuthProvider.beforeSignOut = push.onSignedOut;
+    // The home screen may already be showing for someone signed in.
+    if (ApiClient.tokenNow != null) push.onSignedIn();
+  });
 
   runApp(MyApp(localeProvider: localeProvider, reminders: reminders));
   NotificationService.deliverLaunchAction();
