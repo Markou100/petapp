@@ -68,13 +68,9 @@ void main() {
       }
     }
 
+    // Goes back the way the system's back gesture does, wherever the page is scrolled to.
     Future<void> back() async {
-      final button = find.byType(BackButton);
-      if (button.evaluate().isNotEmpty) {
-        await tester.tap(button.first);
-      } else {
-        await tester.pageBack();
-      }
+      await Navigator.of(tester.element(find.byType(Scaffold).last)).maybePop();
       await wait(1);
     }
 
@@ -106,16 +102,23 @@ void main() {
     await wait(4);
     await picture('home');
 
+    // The "+" in the middle of the bottom bar.
+    if (await tap(find.bySemanticsLabel(l10n.quickAdd), l10n.quickAdd)) {
+      await picture('quick-add');
+      await tester.tapAt(const Offset(20, 80));
+      await wait(1);
+    }
+
     // One pet, screen by screen.
     if (await tap(find.text(petName), petName)) {
       await picture('pet');
       await visit(l10n.timeline, 'timeline');
       await visit(l10n.reminders, 'reminders');
-      await visit(l10n.vetCode, 'vet-code');
-      await visit(l10n.collarCode, 'collar-code');
-      await visit(l10n.lostTitle, 'lost-pet');
-      await visit(l10n.cardTitle, 'share-cards');
-      await visit(l10n.wishList, 'wish-list');
+      await visit(l10n.tileVet, 'vet-code');
+      await visit(l10n.tileCollar, 'collar-code');
+      await visit(l10n.tileLost, 'lost-pet');
+      await visit(l10n.tileCard, 'share-cards');
+      await visit(l10n.tileWishes, 'wish-list');
       await visit(l10n.sharing, 'sharing');
       await picture('pet-lower-part');
       await back();

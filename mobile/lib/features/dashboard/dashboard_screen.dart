@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/app_theme.dart';
 import '../../core/lazy_indexed_stack.dart';
+import 'quick_add.dart';
 import '../../core/notification_service.dart';
 import '../../core/push_service.dart';
 import '../reminders/reminders_store.dart';
@@ -63,31 +65,100 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: LazyIndexedStack(index: _currentIndex, builders: _tabs),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) => setState(() => _currentIndex = index),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
-            label: l10n.navHome,
+      bottomNavigationBar: _BottomBar(
+        index: _currentIndex,
+        onSelect: (index) => setState(() => _currentIndex = index),
+        onAdd: () => showQuickAdd(context, onScan: () => setState(() => _currentIndex = 1)),
+        labels: [l10n.navHome, l10n.navMap, l10n.navOffers, l10n.navProfile],
+        addLabel: l10n.quickAdd,
+      ),
+    );
+  }
+}
+
+/// Four tabs with one round button in the middle: the quickest way to add anything,
+/// from any screen, under the thumb.
+class _BottomBar extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onAdd;
+  final List<String> labels;
+  final String addLabel;
+
+  const _BottomBar({required this.index, required this.onSelect, required this.onAdd, required this.labels, required this.addLabel});
+
+  static const _icons = [
+    (Icons.home_outlined, Icons.home),
+    (Icons.map_outlined, Icons.map),
+    (Icons.local_offer_outlined, Icons.local_offer),
+    (Icons.person_outline, Icons.person),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tab(int i) {
+      final selected = i == index;
+      final colour = selected ? AppColors.green : AppColors.muted;
+      return Expanded(
+        child: InkResponse(
+          onTap: () => onSelect(i),
+          child: Semantics(
+            selected: selected,
+            button: true,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(selected ? _icons[i].$2 : _icons[i].$1, color: colour, size: 26),
+                  const SizedBox(height: 3),
+                  Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: colour)),
+                ],
+              ),
+            ),
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.map_outlined),
-            selectedIcon: const Icon(Icons.map),
-            label: l10n.navMap,
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: AppColors.line))),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              tab(0),
+              tab(1),
+              Expanded(
+                child: Center(
+                  child: Transform.translate(
+                    offset: const Offset(0, -14),
+                    child: Semantics(
+                      label: addLabel,
+                      button: true,
+                      child: Material(
+                        color: AppColors.green,
+                        shape: const CircleBorder(side: BorderSide(color: AppColors.ground, width: 4)),
+                        elevation: 4,
+                        shadowColor: AppColors.green,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: onAdd,
+                          child: const SizedBox(width: 62, height: 62, child: Icon(Icons.add, color: Colors.white, size: 30)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              tab(2),
+              tab(3),
+            ],
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.local_offer_outlined),
-            selectedIcon: const Icon(Icons.local_offer),
-            label: l10n.navOffers,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline),
-            selectedIcon: const Icon(Icons.person),
-            label: l10n.navProfile,
-          ),
-        ],
+        ),
       ),
     );
   }

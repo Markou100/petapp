@@ -620,5 +620,47 @@
   "foundContactField": "How its owner can reach you (shown to people nearby in the app)",
   "foundPost": "Post",
   "foundClose": "Close the post",
-  "foundPlaceNote": "Your place is shown only as an area, to about a kilometre."
+  "foundPlaceNote": "Your place is shown only as an area, to about a kilometre.",
+  "homeMorning": "Good morning",
+  "homeAfternoon": "Good afternoon",
+  "homeEvening": "Good evening",
+  "homeGreetingName": "{greeting}, {name}",
+  "petYears": "{years, plural, =0{under a year} =1{1 year old} other{{years} years old}}",
+  "quickAdd": "Quick add",
+  "quickWeight": "Weight",
+  "quickNote": "Note",
+  "quickReminder": "Reminder",
+  "quickScan": "Scan",
+  "quickVet": "Vet visit",
+  "quickFor": "For which pet?",
+  "@homeGreetingName": {
+    "placeholders": {
+      "greeting": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@petYears": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "tileVet": "At the vet",
+  "tileVetHint": "Show the record",
+  "tileCollar": "Collar",
+  "tileCollarHint": "Finder's code",
+  "tileWishes": "Wishes",
+  "tileWishesHint": "For offers",
+  "tileLost": "Lost?",
+  "tileLostHint": "Report and sightings",
+  "tileCard": "Card",
+  "tileCardHint": "To share",
+  "tileTimelineHint": "Record by date",
+  "tileRemindersHint": "What is due",
+  "tileSharingHint": "Who cares for it"
 }

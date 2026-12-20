@@ -1,3 +1,4 @@
+import '../../core/app_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:petapp/l10n/app_localizations.dart';
@@ -90,10 +91,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
         if (entry.nextDue != null) l10n.nextDueOn(dateFormat.format(entry.nextDue!)),
       ].join(' · ');
       return ListTile(
-        leading: CircleAvatar(
-          backgroundColor: theme.colorScheme.secondaryContainer,
-          child: Icon(typeIcon(entry.type), color: theme.colorScheme.onSecondaryContainer),
-        ),
+        leading: IconBadge(lookOf(entry.type).icon, tint: lookOf(entry.type).tint, size: 48),
         title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
