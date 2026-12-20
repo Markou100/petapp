@@ -29,9 +29,6 @@ final shop = {
   'type': 'shop', 'id': 's1', 'name': 'Pet Corner', 'city': 'Θεσσαλονίκη', 'lat': 40.64, 'lng': 22.94, 'brands': ['Acana'], 'visited': true, 'phone': '2101234567',
 };
 
-/// Stands in for the camera: a button that "scans" the given text.
-Widget fakeScanner(String scanned) => Builder(builder: (context) => const SizedBox.shrink());
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({'token': 'abc'}));
@@ -203,6 +200,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls, isEmpty);
       expect(find.textContaining('τοποθεσία'), findsOneWidget);
+    });
+
+    testWidgets('after a failed scan the camera reading it again does nothing until "try again" is tapped', (tester) async {
+      status = 400;
+      await tester.pumpWidget(screen('ABCDEFGHJK'));
+      await tester.tap(find.text('scan'));
+      await tester.pumpAndSettle();
+      expect(calls.length, 1);
+      // The camera keeps seeing the same sticker.
+      await tester.tap(find.text('scan'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('scan'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(calls.length, 1);
+      expect(find.textContaining('Πρέπει να βρίσκεστε'), findsOneWidget);
+
+      await tester.tap(find.text('Δοκιμάστε ξανά'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('scan'));
+      await tester.pumpAndSettle();
+      expect(calls.length, 2);
     });
 
     testWidgets('one sticker read many times by the camera is sent once', (tester) async {

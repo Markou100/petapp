@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, Shop, ShopStatus } from '../../api';
+import ListingExtras from '../../components/ListingExtras';
 import { Badge, button, card, danger, ErrorNote, input, message, quiet } from '../../components/ui';
 
 const FILTERS: Array<{ value: ShopStatus; label: string }> = [
@@ -54,6 +55,12 @@ export default function AdminShops() {
             )}
             <OwnerField onSave={(email) => act(() => api.adminSetOwner(shop.id, email))} />
           </div>
+          {shop.status === 'approved' && (
+            <details style={{ marginTop: 12 }}>
+              <summary style={{ cursor: 'pointer', fontSize: 14 }}>Φωτογραφία και αυτοκόλλητο πόρτας</summary>
+              <div style={{ marginTop: 12 }}><ListingExtras type="shop" id={shop.id} canReplace /></div>
+            </details>
+          )}
         </div>
       ))}
     </div>

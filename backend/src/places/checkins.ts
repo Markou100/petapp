@@ -33,22 +33,35 @@ export const checkIn = async (req: AuthRequest, res: Response) => {
   if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
     return sendError(res, 400, 'validation_failed', 'The phone’s position is needed to check in');
   }
-  const listing = await listingOfCode(readCode(req.body?.code));
+  const code = readCode(req.body?.code);
+  const listing = await listingOfCode(code);
   if (!listing) return sendError(res, 404, 'invalid_code', 'That sticker is not in use');
+  // A keeper does not collect points at their own shop.
+  if (listing.owner_id && listing.owner_id === req.userId) return sendError(res, 400, 'own_listing', 'You cannot check in at your own shop');
   if (listing.lat === null || listing.lng === null) return sendError(res, 400, 'no_position', 'This listing has no place on the map yet');
   if (metresBetween({ lat, lng }, { lat: listing.lat, lng: listing.lng }) > MAX_METRES) {
     return sendError(res, 400, 'too_far', 'You need to be at the place to check in');
   }
 
   // The database allows one visit per listing per person: simultaneous scans cannot both count.
+  // Written only if, at this very moment, the sticker is still in use and the listing still
+  // shown: a sticker replaced or a place hidden a moment ago earns nothing.
   const made = await pool.query(
-    `INSERT INTO checkins (user_id, listing_type, listing_id, points) VALUES ($1, $2, $3, $4)
+    `INSERT INTO checkins (user_id, listing_type, listing_id, points)
+     SELECT $1, k.listing_type, k.listing_id, $4 FROM stickers k
+     WHERE k.code = $5 AND k.replaced_at IS NULL AND k.listing_type = $2 AND k.listing_id = $3
+       AND CASE k.listing_type
+             WHEN 'shop' THEN EXISTS (SELECT 1 FROM shops s WHERE s.id = k.listing_id AND s.status = 'approved')
+             ELSE EXISTS (SELECT 1 FROM places p WHERE p.id = k.listing_id AND p.hidden_at IS NULL)
+           END
      ON CONFLICT (user_id, listing_type, listing_id) DO NOTHING RETURNING id`,
-    [req.userId, listing.type, listing.id, POINTS]
+    [req.userId, listing.type, listing.id, POINTS, code]
   );
   const visit = (
     await pool.query('SELECT id, as_described FROM checkins WHERE user_id = $1 AND listing_type = $2 AND listing_id = $3', [req.userId, listing.type, listing.id])
   ).rows[0];
+  // No visit on record means the sticker or listing went away between the two looks.
+  if (!visit) return sendError(res, 404, 'invalid_code', 'That sticker is not in use');
   const awarded = made.rows.length > 0;
   res.json({
     awarded,

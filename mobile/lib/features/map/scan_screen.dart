@@ -41,12 +41,11 @@ class _ScanScreenState extends State<ScanScreen> {
 
   /// The camera reports the same sticker many times a second; only the first counts.
   Future<void> _onCode(String scanned) async {
-    if (_working || _result != null) return;
+    // After a problem the camera keeps seeing the same sticker: nothing more happens until
+    // the person asks to try again.
+    if (_working || _result != null || _problem != null) return;
     final l10n = AppLocalizations.of(context);
-    setState(() {
-      _working = true;
-      _problem = null;
-    });
+    setState(() => _working = true);
     try {
       final code = stickerCode(scanned);
       if (code == null) {
@@ -136,7 +135,10 @@ class _ScanScreenState extends State<ScanScreen> {
               width: double.infinity,
               color: theme.colorScheme.errorContainer,
               padding: const EdgeInsets.all(16),
-              child: Text(_problem!, textAlign: TextAlign.center, style: TextStyle(color: theme.colorScheme.onErrorContainer)),
+              child: Column(children: [
+                Text(_problem!, textAlign: TextAlign.center, style: TextStyle(color: theme.colorScheme.onErrorContainer)),
+                TextButton(onPressed: () => setState(() => _problem = null), child: Text(l10n.retry)),
+              ]),
             ),
         ],
       );

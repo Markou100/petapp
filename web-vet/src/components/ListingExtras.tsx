@@ -38,6 +38,11 @@ export default function ListingExtras({ type, id, photoUrl, canReplace }: { type
             }}
           />
         </label>
+        {canReplace && photo && (
+          <button style={{ ...quiet, marginLeft: 8 }} onClick={async () => { try { await api.removePhoto(type, id); setPhoto(null); } catch (e) { setError(message(e)); } }}>
+            Αφαίρεση
+          </button>
+        )}
         <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>JPEG ή PNG, έως 5 MB.</div>
       </div>
       {sticker && (

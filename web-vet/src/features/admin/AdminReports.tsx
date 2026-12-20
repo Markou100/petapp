@@ -35,7 +35,8 @@ export default function AdminReports() {
               <button style={danger} onClick={() => act(async () => { await api.adminHidePlace(report.listing_id, true); await api.adminResolveReport(report.id); })}>Απόκρυψη χώρου και κλείσιμο</button>
             )}
             {report.type === 'shop' && (
-              <button style={danger} onClick={() => act(async () => { await api.adminSetStatus(report.listing_id, 'suspended', report.reason.slice(0, 200)); await api.adminResolveReport(report.id); })}>Αναστολή καταστήματος και κλείσιμο</button>
+              <button style={danger} onClick={() => act(async () => { // The keeper sees this note, so it never carries what the person who reported wrote.
+                await api.adminSetStatus(report.listing_id, 'suspended', 'Σε έλεγχο μετά από αναφορά'); await api.adminResolveReport(report.id); })}>Αναστολή καταστήματος και κλείσιμο</button>
             )}
           </div>
         </div>

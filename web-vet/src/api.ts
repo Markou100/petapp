@@ -169,6 +169,8 @@ export const api = {
     return (await raw(`/listings/${type}/${id}/photo`, { method: 'POST', body })).json() as Promise<{ photo_url: string }>;
   },
 
+  removePhoto: (type: ListingType, id: string) => request<null>(`/listings/${type}/${id}/photo`, send('DELETE')),
+
   adminPlaces: () => request<Place[]>('/admin/places'),
   adminCreatePlace: (place: PlaceInput) => request<Place>('/admin/places', send('POST', place)),
   adminUpdatePlace: (id: string, place: PlaceInput) => request<Place>(`/admin/places/${id}`, send('PUT', place)),

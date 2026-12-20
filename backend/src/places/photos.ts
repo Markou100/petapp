@@ -1,7 +1,8 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
+import multer from 'multer';
 import { pool } from '../config/db';
 import { env } from '../config/env';
 import { sendError } from '../http/errors';
@@ -18,12 +19,37 @@ const NAME = /^[a-f0-9]{32}\.(jpg|png)$/;
 // their own folder and are only ever stored after being cleaned.
 const publicDir = () => path.join(env.uploadsDir, 'public');
 
+const receiver = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1, fields: 0, parts: 2 } });
+
+// Receives one photo of at most 5 MB, in memory, so nothing touches the disk before it is checked.
+export function receivePhoto(req: Request, res: Response, next: NextFunction): void {
+  receiver.single('photo')(req, res, (error: unknown) => {
+    if (!error) return next();
+    if (error instanceof multer.MulterError) {
+      return void (error.code === 'LIMIT_FILE_SIZE'
+        ? sendError(res, 400, 'file_too_large', 'The photo is too large')
+        : sendError(res, 400, 'file_rejected', 'The file was not accepted'));
+    }
+    next(error);
+  });
+}
+
+// The listing whose photo this person may set: a place for an admin, a shop for its keeper
+// or an admin. Run before the upload is read, so nobody else's file is ever taken in.
+export const mayEditListing = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  const { type, id } = req.params;
+  const listing = isListingType(type) ? await findListing(pool, type, id) : null;
+  // A keeper publishes a photo only for a shop an admin has approved.
+  const allowed = listing && (req.userRole === 'admin' || (listing.type === 'shop' && listing.visible && listing.owner_id === req.userId));
+  if (!allowed) return void sendError(res, 404, 'not_found', 'Not found');
+  next();
+};
+
 // Sets the photo of a place (admin) or of a shop (its keeper or an admin).
 export const setListingPhoto = async (req: AuthRequest, res: Response) => {
   const { type, id } = req.params;
   const listing = isListingType(type) ? await findListing(pool, type, id) : null;
-  const allowed = listing && (req.userRole === 'admin' || (listing.type === 'shop' && listing.owner_id === req.userId));
-  if (!allowed) return sendError(res, 404, 'not_found', 'Not found');
+  if (!listing) return sendError(res, 404, 'not_found', 'Not found');
 
   const file = (req as Request & { file?: { buffer: Buffer } }).file;
   if (!file) return sendError(res, 400, 'validation_failed', 'photo is required');
@@ -40,11 +66,54 @@ export const setListingPhoto = async (req: AuthRequest, res: Response) => {
   await fs.promises.writeFile(path.join(publicDir(), name), cleaned, { flag: 'wx' });
 
   const table = listing.type === 'shop' ? 'shops' : 'places';
-  const before = (await pool.query(`SELECT photo_name FROM ${table} WHERE id = $1`, [id])).rows[0]?.photo_name;
-  await pool.query(`UPDATE ${table} SET photo_name = $2, updated_at = NOW() WHERE id = $1`, [id, name]);
-  if (before && NAME.test(before)) await fs.promises.unlink(path.join(publicDir(), before)).catch(() => undefined);
+  const remove = (file: string) => fs.promises.unlink(path.join(publicDir(), file)).catch(() => undefined);
+  let before: string | null = null;
+  try {
+    // The row is held while its photo changes, and who keeps a shop is checked again: it
+    // may have changed hands while the picture was on its way.
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const row = (await client.query(`SELECT photo_name${table === 'shops' ? ', owner_id, status' : ''} FROM ${table} WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+      const still = row && (req.userRole === 'admin' || (table === 'shops' && row.owner_id === req.userId && row.status === 'approved'));
+      if (!still) {
+        await client.query('ROLLBACK');
+        await remove(name);
+        return sendError(res, 404, 'not_found', 'Not found');
+      }
+      before = row.photo_name;
+      await client.query(`UPDATE ${table} SET photo_name = $2, updated_at = NOW() WHERE id = $1`, [id, name]);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  } catch (error) {
+    // Nothing points at the new file: do not leave it behind.
+    await remove(name);
+    throw error;
+  }
+  if (before && NAME.test(before)) await remove(before);
 
   res.json({ photo_url: photoUrl(name) });
+};
+
+// An admin takes a listing's photo down.
+export const removeListingPhoto = async (req: AuthRequest, res: Response) => {
+  const { type, id } = req.params;
+  if (!isListingType(type)) return sendError(res, 404, 'not_found', 'Not found');
+  const table = type === 'shop' ? 'shops' : 'places';
+  const before = await pool.query(
+    `UPDATE ${table} t SET photo_name = NULL, updated_at = NOW() FROM (SELECT id, photo_name FROM ${table} WHERE id = $1 FOR UPDATE) old
+     WHERE t.id = old.id RETURNING old.photo_name`,
+    [id]
+  );
+  if (before.rows.length === 0) return sendError(res, 404, 'not_found', 'Not found');
+  const name = before.rows[0].photo_name;
+  if (name && NAME.test(name)) await fs.promises.unlink(path.join(publicDir(), name)).catch(() => undefined);
+  res.status(204).send();
 };
 
 // Serves a public photo. Only names this server made are looked for.
@@ -55,7 +124,7 @@ export const getMedia = (req: Request, res: Response) => {
   res.setHeader('Content-Type', name.endsWith('.png') ? 'image/png' : 'image/jpeg');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-  // The name changes whenever the photo does, so it can be kept for a long time.
-  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  // Kept briefly: a photo an admin takes down should stop appearing soon.
+  res.setHeader('Cache-Control', 'public, max-age=3600');
   fs.createReadStream(location).on('error', () => res.destroy()).pipe(res);
 };
