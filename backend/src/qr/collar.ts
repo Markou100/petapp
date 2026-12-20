@@ -8,7 +8,7 @@ import { sendError } from '../http/errors';
 import { AccessError, PetRequest, sendAccessError, withPetLocked } from '../pets/access';
 import { storedPath } from '../files/storage';
 import { notify } from '../push/notify';
-import { stripImageMetadata } from './metadata';
+import { sendPetPhoto } from '../lost/page';
 import { escapeHtml, Lang, pickLanguage, sendPage, sendUnavailable } from './pages';
 
 // No 0/O, 1/I/L: a code may be read off a tag and typed.
@@ -88,6 +88,7 @@ export const listFoundReports = async (req: PetRequest, res: Response) => {
 
 const TEXT: Record<Lang, Record<string, string>> = {
   el: {
+    missing: 'Χάθηκε: οι δικοί του το ψάχνουν',
     hello: 'Γεια, είμαι',
     intro: 'Αν με βρήκατε μόνο μου, πείτε το στους δικούς μου. Θα ειδοποιηθούν αμέσως.',
     call: 'Κλήση στον ιδιοκτήτη',
@@ -101,6 +102,7 @@ const TEXT: Record<Lang, Record<string, string>> = {
     busy: 'Έχουν ήδη σταλεί πολλές αναφορές. Οι ιδιοκτήτες έχουν ειδοποιηθεί.',
   },
   en: {
+    missing: 'Missing: the family is looking for this pet',
     hello: 'Hi, I am',
     intro: 'If you found me on my own, please tell my family. They are notified at once.',
     call: 'Call the owner',
@@ -136,7 +138,14 @@ export const collarPage = async (req: Request, res: Response) => {
   if (link === 'retired') return sendRetired(req, res);
   if (!link) return sendUnavailable(req, res);
 
-  const pet = (await pool.query('SELECT name, photo_file_id, collar_phone FROM pets WHERE id = $1', [link.petId])).rows[0];
+  const pet = (
+    await pool.query(
+      `SELECT name, photo_file_id, collar_phone,
+              EXISTS (SELECT 1 FROM lost_reports r WHERE r.pet_id = pets.id AND r.found_at IS NULL) AS missing
+       FROM pets WHERE id = $1`,
+      [link.petId]
+    )
+  ).rows[0];
   if (!pet) return sendUnavailable(req, res);
 
   const lang = pickLanguage(req);
@@ -147,7 +156,8 @@ export const collarPage = async (req: Request, res: Response) => {
     200,
     lang,
     pet.name,
-    (pet.photo_file_id ? `<img class="pet" src="/c/${e(code)}/photo" alt="">` : '') +
+    (pet.missing ? `<p class="warn"><strong>${e(t.missing)}</strong></p>` : '') +
+      (pet.photo_file_id ? `<img class="pet" src="/c/${e(code)}/photo" alt="">` : '') +
       `<h1>${e(t.hello)} ${e(pet.name)}</h1><p>${e(t.intro)}</p>` +
       (pet.collar_phone ? `<a class="btn" href="tel:${e(pet.collar_phone)}">${e(t.call)}</a>` : '') +
       `<form class="card" method="post" action="/c/${e(code)}/found">` +
@@ -182,23 +192,7 @@ export const foundScript = (req: Request, res: Response) => {
 export const collarPhoto = async (req: Request, res: Response) => {
   const link = await petOfCode(String(req.params.code));
   if (!link || link === 'retired') return res.status(404).end();
-  const file = (
-    await pool.query('SELECT f.stored_name, f.mime FROM pets p JOIN files f ON f.id = p.photo_file_id AND f.pet_id = p.id WHERE p.id = $1', [link.petId])
-  ).rows[0];
-  if (!file) return res.status(404).end();
-  const location = storedPath(file.stored_name);
-  if (!fs.existsSync(location)) return res.status(410).end();
-  // A photo can carry where it was taken. That is removed before a stranger gets it;
-  // a kind of image that cannot be cleaned is not shown.
-  const cleaned = stripImageMetadata(await fs.promises.readFile(location), file.mime);
-  if (!cleaned) return res.status(404).end();
-  res.setHeader('Content-Type', file.mime);
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-  res.send(cleaned);
+  await sendPetPhoto(res, link.petId);
 };
 
 function text(value: unknown, max: number): string | null {
@@ -245,6 +239,13 @@ export const reportFound = async (req: Request, res: Response) => {
     }
     const report = await client.query(
       'INSERT INTO found_reports (pet_id, message, contact, lat, lng) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+      [link.petId, text(req.body?.message, MAX_MESSAGE), text(req.body?.contact, MAX_CONTACT), lat, lng]
+    );
+    // While the pet is marked missing, this also counts among its sightings.
+    await client.query(
+      `INSERT INTO sightings (lost_report_id, source, message, contact, lat, lng)
+       SELECT r.id, 'collar', $2, $3, $4, $5 FROM lost_reports r WHERE r.pet_id = $1 AND r.found_at IS NULL
+         AND (SELECT count(*) FROM sightings s WHERE s.lost_report_id = r.id AND s.created_at > NOW() - interval '1 day') < 50`,
       [link.petId, text(req.body?.message, MAX_MESSAGE), text(req.body?.contact, MAX_CONTACT), lat, lng]
     );
     const owners = await client.query("SELECT user_id FROM pet_members WHERE pet_id = $1 AND role = 'owner'", [link.petId]);

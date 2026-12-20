@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { todayInAthens } from '../http/dates';
 import { AUDIENCE_JOINS, running } from '../shops/matching';
+import { KM as LOST_KM } from '../lost/near';
 import { KINDS } from './kinds';
 import { sendAfter } from './quiet';
 
@@ -53,6 +54,21 @@ async function stillEligible(pool: Pool, row: OutboxRow, disabledKinds: string[]
     if (member.rows.length === 0) return false;
     if (kind.audience === 'owner' && member.rows[0].role !== 'owner') return false;
   }
+  // A missing-pet alert is worth sending only while the pet is still missing and the person
+  // still wants to help.
+  const lostId = row.data?.lost_id;
+  if (row.kind === 'lost_pet_nearby' && typeof lostId === 'string') {
+    // Still missing, still a helper, still near enough, and not one of the pet's own people.
+    const open = await pool.query(
+      `SELECT 1 FROM lost_reports r JOIN users u ON u.id = $2
+       WHERE r.id = $1 AND r.found_at IS NULL AND r.lat IS NOT NULL AND u.help_nearby AND u.help_lat IS NOT NULL
+         AND ${LOST_KM} <= GREATEST(r.alerted_km, 3)
+         AND NOT EXISTS (SELECT 1 FROM pet_members m WHERE m.pet_id = r.pet_id AND m.user_id = u.id)`,
+      [lostId, row.user_id]
+    );
+    if (open.rows.length === 0) return false;
+  }
+
   // An offer is for this person only while everything that made it theirs still holds: it is
   // running, its shop approved, and a wish of a pet they own still matches within their reach.
   const offerId = row.data?.offer_id;

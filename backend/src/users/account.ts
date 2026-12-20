@@ -62,6 +62,10 @@ export async function exportAccount(pool: Pool, userId: string) {
     )
   ).rows;
   const listingReports = (await pool.query('SELECT listing_type AS type, listing_id, reason, created_at, resolved_at FROM listing_reports WHERE user_id = $1 ORDER BY created_at', [userId])).rows;
+  const lostReports = (await pool.query('SELECT id, pet_id, last_seen_at, lat, lng, description, created_at, found_at FROM lost_reports WHERE pet_id = ANY($1) ORDER BY created_at', [petIds])).rows;
+  const lostSightings = (await pool.query('SELECT lost_report_id, source, message, contact, lat, lng, created_at FROM sightings WHERE lost_report_id = ANY($1) ORDER BY created_at', [lostReports.map((r) => r.id)])).rows;
+  const sightingsSent = (await pool.query('SELECT message, contact, lat, lng, created_at FROM sightings WHERE user_id = $1 ORDER BY created_at', [userId])).rows;
+  const helpNearby = (await pool.query('SELECT help_nearby FROM users WHERE id = $1', [userId])).rows[0]?.help_nearby;
   const ofPet = (rows: any[], petId: string) => rows.filter((row) => row.pet_id === petId).map(({ pet_id, ...rest }) => rest);
 
   return {
@@ -72,6 +76,9 @@ export async function exportAccount(pool: Pool, userId: string) {
       timeline: timeline.filter((entry) => entry.pet_id === pet.id),
       reminders: reminders.filter((reminder) => reminder.pet_id === pet.id),
       wishes: ofPet(wishes, pet.id),
+      lost_reports: lostReports
+        .filter((r) => r.pet_id === pet.id)
+        .map(({ id, pet_id, ...r }) => ({ ...r, sightings: lostSightings.filter((s) => s.lost_report_id === id).map(({ lost_report_id, ...s }) => s) })),
       collar_codes: ofPet(collarCodes, pet.id),
       found_reports: ofPet(foundReports, pet.id),
       // When the record was shown to a vet; the links themselves are not included.
@@ -80,6 +87,8 @@ export async function exportAccount(pool: Pool, userId: string) {
     shared_with_me: sharedWithMe,
     shops,
     visits,
+    help_nearby: helpNearby,
+    sightings_sent: sightingsSent,
     listing_reports: listingReports,
     offers_reach: reach?.offers_reach,
     // The place "nearby" is measured from, if one was saved.

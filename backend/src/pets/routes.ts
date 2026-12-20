@@ -10,6 +10,7 @@ import { petTimelineRouter } from '../timeline/routes';
 import { petRemindersRouter } from '../reminders/routes';
 import { petQrRouter } from '../qr/routes';
 import { petWishesRouter } from '../shops/routes';
+import { petLostRouter } from '../lost/routes';
 
 const router = Router();
 
@@ -45,5 +46,6 @@ router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petTimelin
 router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petRemindersRouter);
 router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petQrRouter);
 router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petWishesRouter);
+router.use('/:petId', authMiddleware, validateParam('petId', 'uuid'), petLostRouter);
 
 export default router;
