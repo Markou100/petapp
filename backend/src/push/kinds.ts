@@ -22,7 +22,7 @@ export const KINDS: Record<string, Kind> = {
   // A pet is missing near you.
   lost_pet_nearby: { switchable: true, holdable: true, visible: true },
   // News about your own missing pet. Never held back.
-  own_pet_alert: { switchable: true, holdable: false, visible: true },
+  own_pet_alert: { switchable: true, holdable: false, visible: true, audience: 'owner' },
 };
 
 export const SWITCHABLE_KINDS = Object.keys(KINDS).filter((k) => KINDS[k].switchable);

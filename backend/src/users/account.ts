@@ -45,6 +45,11 @@ export async function exportAccount(pool: Pool, userId: string) {
     )
   ).rows;
 
+  const collarCodes = (await pool.query('SELECT pet_id, code, created_at, replaced_at FROM collar_codes WHERE pet_id = ANY($1) ORDER BY created_at', [petIds])).rows;
+  const foundReports = (await pool.query('SELECT pet_id, message, contact, lat, lng, created_at FROM found_reports WHERE pet_id = ANY($1) ORDER BY created_at', [petIds])).rows;
+  const vetCodes = (await pool.query('SELECT pet_id, created_at, expires_at, cancelled_at, first_opened_at, last_opened_at, open_count FROM vet_codes WHERE pet_id = ANY($1) ORDER BY created_at', [petIds])).rows;
+  const ofPet = (rows: any[], petId: string) => rows.filter((row) => row.pet_id === petId).map(({ pet_id, ...rest }) => rest);
+
   return {
     exported_at: new Date().toISOString(),
     user,
@@ -52,6 +57,10 @@ export async function exportAccount(pool: Pool, userId: string) {
       ...presentPet(pet),
       timeline: timeline.filter((entry) => entry.pet_id === pet.id),
       reminders: reminders.filter((reminder) => reminder.pet_id === pet.id),
+      collar_codes: ofPet(collarCodes, pet.id),
+      found_reports: ofPet(foundReports, pet.id),
+      // When the record was shown to a vet; the links themselves are not included.
+      vet_codes: ofPet(vetCodes, pet.id),
     })),
     shared_with_me: sharedWithMe,
     // The phones registered for notifications, without the addresses themselves.

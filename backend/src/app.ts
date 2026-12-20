@@ -9,6 +9,8 @@ import fileRoutes from './files/routes';
 import { devicesRouter, notificationSettingsRouter } from './push/routes';
 import { timelineRouter } from './timeline/routes';
 import reminderRoutes from './reminders/routes';
+import { publicQrRouter, vetCodesRouter } from './qr/routes';
+import { sendUnavailable } from './qr/pages';
 import storeRoutes from './stores/routes';
 import notificationRoutes from './notifications/routes';
 import { apiRateLimit } from './middleware/rateLimit';
@@ -44,12 +46,17 @@ export function createApp(): express.Express {
   app.use('/api/notification-settings', notificationSettingsRouter);
   app.use('/api/timeline', timelineRouter);
   app.use('/api/reminders', reminderRoutes);
+  app.use('/api/vet-codes', vetCodesRouter);
   app.use('/api/stores', storeRoutes);
   app.use('/api/notifications', notificationRoutes);
 
   app.use('/api', (req, res) => {
     sendError(res, 404, 'not_found', 'Not found');
   });
+
+  // Pages opened by scanning a code. Anything else under them is simply not available.
+  app.use(publicQrRouter);
+  app.use(['/v', '/c'], (req, res) => sendUnavailable(req, res));
 
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
     console.error('Unhandled error:', err);
