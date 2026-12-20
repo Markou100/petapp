@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_errors.dart';
 import '../../core/location.dart';
+import 'found_posts_screen.dart';
 import 'lost_api.dart';
 
 /// The switch for helping to find lost pets nearby, and the pets missing near the helper.
@@ -128,6 +129,12 @@ class _NearbyLostScreenState extends State<NearbyLostScreen> {
                     subtitle: Text(l10n.helpSwitchHint),
                     value: enabled,
                     onChanged: _busy ? null : _toggle,
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.add_a_photo_outlined),
+                    title: Text(l10n.foundTitle),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FoundPostsScreen())),
                   ),
                   const Divider(),
                   if (enabled && _nearby.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(l10n.helpNone, textAlign: TextAlign.center)),

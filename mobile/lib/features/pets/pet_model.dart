@@ -31,6 +31,9 @@ class Pet {
   final String? notes;
   final DateTime? deceasedAt;
 
+  /// The day the pet joined the family, for the anniversary card.
+  final DateTime? joinedOn;
+
   /// What the signed-in person is to this pet: `owner` or `carer`.
   final String role;
   final int membersCount;
@@ -49,6 +52,7 @@ class Pet {
     this.photoUrl,
     this.notes,
     this.deceasedAt,
+    this.joinedOn,
     this.role = 'owner',
     this.membersCount = 1,
   });
@@ -71,6 +75,7 @@ class Pet {
       photoUrl: json['photo_url'],
       notes: json['notes'],
       deceasedAt: _date(json['deceased_at']),
+      joinedOn: _date(json['joined_on']),
       role: json['role'] is String ? json['role'] as String : 'owner',
       membersCount: json['members_count'] is int ? json['members_count'] as int : 1,
     );
@@ -98,6 +103,7 @@ Map<String, dynamic> petRequest({
   String? microchip,
   String? notes,
   DateTime? deceasedAt,
+  DateTime? joinedOn,
 }) {
   // A weight is a measurement. It is sent only when the person typed a different one,
   // so saving the form can never push back the number it was opened with.
@@ -115,6 +121,7 @@ Map<String, dynamic> petRequest({
     'microchip': _text(microchip),
     'notes': _text(notes),
     'deceased_at': _dateText(deceasedAt),
+    'joined_on': _dateText(joinedOn),
   };
 }
 

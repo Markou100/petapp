@@ -78,6 +78,7 @@ void main() {
       'microchip': null,
       'notes': null,
       'deceased_at': null,
+      'joined_on': null,
     });
   });
 
