@@ -32,6 +32,8 @@ CREATE TABLE push_outbox (
     data JSONB NOT NULL DEFAULT '{}',
     send_after TIMESTAMPTZ NOT NULL,
     attempts INT NOT NULL DEFAULT 0,
+    -- Phones that already received it, so a retry does not send it to them again.
+    delivered_tokens TEXT[] NOT NULL DEFAULT '{}',
     sent_at TIMESTAMPTZ,
     failed_at TIMESTAMPTZ,
     last_error TEXT,

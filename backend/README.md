@@ -37,6 +37,12 @@ Only a development server (`NODE_ENV=development`, the default when unset and wh
 
 The apps send the server a sign-in token from Google or Apple, and the server checks it. Set `GOOGLE_CLIENT_IDS` to the "web" OAuth client ID and the iOS client ID (comma-separated; Android tokens are issued for the web one), and `APPLE_CLIENT_IDS` to the iOS app's bundle identifier. `mobile/README.md` has the full setup. While a list is empty, that sign-in method answers "not configured".
 
+## Notifications to phones
+
+The server queues notifications and a dispatcher sends them through Firebase Cloud Messaging every 30 seconds, retrying failures after 1, 5 and 25 minutes. Each person's switches and quiet hours (judged by the clock in Athens) are applied when a notification is queued.
+
+To turn sending on, create a Firebase project, generate a service-account key (Project settings, Service accounts), and set `FIREBASE_SERVICE_ACCOUNT` to that JSON file encoded as base64. Without it the server runs normally and marks queued notifications as "not configured".
+
 ## Sign-in limits
 
 Wrong sign-in attempts are limited per email address and per network address. Counts are kept in the server's memory, or in Redis when `REDIS_URL` is set (needed when more than one server instance runs). When the server sits behind a proxy or load balancer, set `TRUST_PROXY` to the number of proxies so it sees each caller's real address.

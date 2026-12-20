@@ -14,6 +14,8 @@ export interface Env {
   googleClientIds: string[];
   appleClientIds: string[];
   uploadsDir: string;
+  // Present only when notifications through Firebase are set up.
+  firebase?: { projectId: string; clientEmail: string; privateKey: string };
   redisUrl?: string;
 }
 
@@ -51,6 +53,26 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     problems.push('TRUST_PROXY must be the number of proxies in front of the server (0 or more)');
   }
 
+  // The Firebase service account, as base64 of its JSON file. Missing means notifications
+  // are queued but not sent. A value that cannot be read is a mistake worth stopping for.
+  let firebase: Env['firebase'];
+  if (source.FIREBASE_SERVICE_ACCOUNT) {
+    try {
+      const parsed = JSON.parse(Buffer.from(source.FIREBASE_SERVICE_ACCOUNT, 'base64').toString('utf8'));
+      if (
+        typeof parsed?.project_id !== 'string' ||
+        typeof parsed?.client_email !== 'string' ||
+        typeof parsed?.private_key !== 'string' ||
+        !parsed.private_key.includes('PRIVATE KEY')
+      ) {
+        throw new Error('incomplete');
+      }
+      firebase = { projectId: parsed.project_id, clientEmail: parsed.client_email, privateKey: parsed.private_key };
+    } catch {
+      problems.push('FIREBASE_SERVICE_ACCOUNT is not the base64 of a Firebase service-account JSON file');
+    }
+  }
+
   if (problems.length > 0) {
     throw new Error(`Invalid configuration:\n- ${problems.join('\n- ')}`);
   }
@@ -70,7 +92,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 
   const termsVersion = source.TERMS_VERSION || '2026-12';
 
-  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, termsVersion, nodeEnv, smtpUrl, mailFrom, googleClientIds, appleClientIds, uploadsDir: path.resolve(source.UPLOADS_DIR || 'uploads'), redisUrl: source.REDIS_URL || undefined };
+  return { port, databaseUrl, jwtSecret, corsOrigins, trustProxy, termsVersion, nodeEnv, smtpUrl, mailFrom, googleClientIds, appleClientIds, uploadsDir: path.resolve(source.UPLOADS_DIR || 'uploads'), firebase, redisUrl: source.REDIS_URL || undefined };
 }
 
 export const env = loadEnv();
